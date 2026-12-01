@@ -464,6 +464,21 @@ pub fn build_write_mouse_config_packets(cfg: &MouseConfig) -> Result<Vec<[u8; 17
         ));
     }
 
+    // Ensure hardware side buttons (Key 3 = Back/Mouse4 at 0x006C, Key 4 = Forward/Mouse5 at 0x0070)
+    // emit standard XBUTTON1/XBUTTON2 so the WH_MOUSE_LL remap engine has full control.
+    let back_hw = [0x01, 0x08, 0x00];
+    pkts.push(build_hid_packet(
+        0x07,
+        0x006C,
+        &[back_hw[0], back_hw[1], back_hw[2], hid_checksum(&back_hw)],
+    ));
+    let fwd_hw = [0x01, 0x10, 0x00];
+    pkts.push(build_hid_packet(
+        0x07,
+        0x0070,
+        &[fwd_hw[0], fwd_hw[1], fwd_hw[2], hid_checksum(&fwd_hw)],
+    ));
+
     Ok(pkts)
 }
 
