@@ -1,0 +1,18 @@
+[package]
+name = "wg9s-daemon"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wg9s-protocol = { path = "../wg9s-protocol" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }

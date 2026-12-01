@@ -1,0 +1,10 @@
+[package]
+name = "wg9s-hid"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wg9s-protocol = { path = "../wg9s-protocol" }
+hidapi = "2"
+serde.workspace = true
+thiserror.workspace = true

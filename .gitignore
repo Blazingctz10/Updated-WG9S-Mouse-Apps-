@@ -1,0 +1,17 @@
+/target
+/debug
+/.rustc_info.json
+/CACHEDIR.TAG
+/exe
+/desktop
+/wg9s-daemon
+/wg9s-hid
+/wg9s-protocol
+/Fantech Kanata S Wireless WG9S
+/apps/desktop/ui/node_modules
+/apps/desktop/ui/dist
+*.exe
+*.pdf
+!*.example
+.DS_Store
+Thumbs.db
