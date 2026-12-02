@@ -7,13 +7,19 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="container">
-      <header class="header">
-        <div>
-          <h1>Fantech Kanata S Wireless (WG9S)</h1>
-          <p class="subtitle">Rust High-Speed Profile, Auto-Switch &amp; Macro Controller</p>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <h1>Fantech WG9S</h1>
+          <span class="badge">PAW3311</span>
         </div>
-        <div class="header-actions">
+        <div class="topbar-right">
+          <div class="status-pill" title="Mouse connection & battery">
+            <span id="device-dot" class="dot"></span>
+            <span id="device-status">Scanning...</span>
+            <span>·</span>
+            <span id="battery-status">-</span>
+          </div>
           <label class="toggle-pill">
             <input type="checkbox" id="chk-remap-enabled" checked />
             <span>Side Remap</span>
@@ -22,50 +28,41 @@
             <input type="checkbox" id="chk-auto-switch" checked />
             <span>Auto-Switch</span>
           </label>
-          <button id="btn-scan" class="btn">Scan Mouse</button>
+          <button id="btn-scan" class="btn-ghost">Refresh</button>
         </div>
       </header>
 
-      <section class="status-bar card">
-        <div>
-          <span class="label">Device:</span>
-          <span id="device-status" class="muted">Scanning...</span>
-        </div>
-        <div>
-          <span class="label">Battery:</span>
-          <span id="battery-status" class="muted">-</span>
-        </div>
-        <div>
-          <span class="label">Foreground App:</span>
-          <code id="fg-app">-</code>
-        </div>
-      </section>
-
       <section class="card">
-        <div class="section-head">
-          <h2>Profiles &amp; Razer-Style App Linking</h2>
+        <div class="card-head">
+          <h2 class="card-title">Presets (Instant Apply)</h2>
           <div class="row">
-            <input id="new-profile-name" type="text" placeholder="New profile name..." />
-            <button id="btn-add-profile" class="btn-secondary">+ Add</button>
+            <input id="new-profile-name" type="text" placeholder="New preset name..." style="width: 170px;" />
+            <button id="btn-add-profile" class="btn-ghost">+ Add Preset</button>
             <button id="btn-del-profile" class="btn-danger">Delete</button>
           </div>
         </div>
-        <div id="profile-list" class="profile-grid"></div>
-        <div class="row mt-12">
-          <label class="field-grow">
-            <span class="label">Linked Apps (.exe, comma-separated, e.g. <code>notepad.exe</code>):</span>
-            <input id="linked-apps" type="text" placeholder="notepad.exe, VALORANT-Win64-Shipping.exe" />
+        <div id="profile-list" class="preset-list"></div>
+        <div class="preset-meta">
+          <label class="field grow">
+            <span class="field-label">Linked Apps (.exe, auto-switches to this preset)</span>
+            <input id="linked-apps" type="text" placeholder="e.g. VALORANT-Win64-Shipping.exe, notepad.exe" />
           </label>
-          <button id="btn-save-profile" class="btn">Save Profile</button>
+          <div class="field">
+            <span class="field-label">Active Window</span>
+            <code id="fg-app" style="font-size: 12px; padding: 7px 0;">-</code>
+          </div>
         </div>
       </section>
 
-      <div class="two-col">
+      <div class="grid-2">
         <section class="card">
-          <h2>Performance &amp; Sensor (PAW3311)</h2>
+          <div class="card-head">
+            <h2 class="card-title">Sensor &amp; DPI</h2>
+            <span id="sync-status" class="field-label">Ready</span>
+          </div>
           <div class="form-grid">
-            <label>
-              <span class="label">Polling Rate</span>
+            <label class="field">
+              <span class="field-label">Polling Rate</span>
               <select id="sel-report-rate">
                 <option value="Hz125">125 Hz</option>
                 <option value="Hz250">250 Hz</option>
@@ -73,38 +70,36 @@
                 <option value="Hz1000">1000 Hz</option>
               </select>
             </label>
-            <label>
-              <span class="label">Sensor Mode</span>
+            <label class="field">
+              <span class="field-label">Sensor Mode</span>
               <select id="sel-sensor-mode">
                 <option value="LowPower">Low Power</option>
                 <option value="HighPerformance">High Performance</option>
                 <option value="Corded">Corded</option>
               </select>
             </label>
-            <label style="grid-column: span 2;">
-              <span class="label">Debounce (<span id="lbl-debounce">12</span> ms)</span>
+            <label class="field" style="grid-column: span 2;">
+              <span class="field-label">Debounce Time: <strong id="lbl-debounce">12</strong> ms</span>
               <input id="rng-debounce" type="range" min="0" max="20" value="12" />
             </label>
           </div>
 
-          <div class="dpi-list mt-12" id="dpi-stages"></div>
+          <div class="dpi-grid" id="dpi-stages"></div>
 
-          <div class="checks mt-12">
+          <div class="checks">
             <label><input type="checkbox" id="chk-angle-snap" /> Angle Snapping</label>
             <label><input type="checkbox" id="chk-ripple" /> Ripple Control</label>
-          </div>
-          <div class="row mt-12">
-            <button id="btn-apply-hw" class="btn">Apply to Mouse (HID)</button>
-            <span id="hw-sync-status" class="muted"></span>
           </div>
         </section>
 
         <section class="card">
-          <h2>Side Button Remap (WH_MOUSE_LL)</h2>
-          <p class="muted" style="margin-top:0;">Remap Mouse4 (Back) &amp; Mouse5 (Forward) per profile. Saved with profile.</p>
+          <div class="card-head">
+            <h2 class="card-title">Side Buttons</h2>
+            <span id="hook-status" class="field-label">Checking hook...</span>
+          </div>
           <div class="form-grid">
-            <label>
-              <span class="label">Mouse4 (Back)</span>
+            <label class="field">
+              <span class="field-label">Mouse4 (Back)</span>
               <select id="sel-remap-back">
                 <option value="Default">Default (Mouse4)</option>
                 <option value="Disabled">Disabled</option>
@@ -122,12 +117,12 @@
                 <option value="Custom">Custom VK Hex</option>
               </select>
             </label>
-            <label>
-              <span class="label">Mouse4 Custom VK</span>
+            <label class="field">
+              <span class="field-label">Mouse4 Custom VK</span>
               <input id="vk-remap-back" type="text" value="0x20" placeholder="0x20" disabled />
             </label>
-            <label>
-              <span class="label">Mouse5 (Forward)</span>
+            <label class="field">
+              <span class="field-label">Mouse5 (Forward)</span>
               <select id="sel-remap-forward">
                 <option value="Default">Default (Mouse5)</option>
                 <option value="Disabled">Disabled</option>
@@ -145,43 +140,17 @@
                 <option value="Custom">Custom VK Hex</option>
               </select>
             </label>
-            <label>
-              <span class="label">Mouse5 Custom VK</span>
+            <label class="field">
+              <span class="field-label">Mouse5 Custom VK</span>
               <input id="vk-remap-forward" type="text" value="0x45" placeholder="0x45" disabled />
             </label>
           </div>
-          <div class="row mt-12">
-            <button id="btn-apply-remap" class="btn">Apply &amp; Save Remap</button>
-            <span id="hook-status" class="muted"></span>
+          <div class="hint-box">
+            All changes auto-save and apply immediately to the active preset.<br />
+            Tip: Left-click the tray icon in the taskbar to cycle presets anytime.
           </div>
-
-          <h2 class="mt-12">Fast Macros (Win32 SendInput)</h2>
-          <p class="muted" style="margin-top:0;">Quick Macro Tester — executes instantly via Windows SendInput.</p>
-          <div class="row">
-            <input id="macro-name" type="text" value="Quick Test (Space)" />
-            <input id="macro-vk" type="text" value="0x20" title="Virtual-Key hex (0x20=Space, 0x41=A)" style="width: 80px;" />
-            <input id="macro-repeat" type="number" min="1" max="10" value="3" style="width: 65px;" />
-            <button id="btn-test-macro" class="btn-secondary">Test (2s delay)</button>
-          </div>
-          <p id="macro-status" class="muted mt-8">Click Test, then focus Notepad within 2s to test instant SendInput playback.</p>
         </section>
       </div>
-
-      <section class="card">
-        <div class="section-head">
-          <h2>Simple Input &amp; HID Communication Test</h2>
-          <button id="btn-probe-hid" class="btn-secondary">Test HID Open &amp; Read</button>
-        </div>
-        <div id="hid-probe-out" class="muted">Click "Test HID Open &amp; Read" to check if the app can open WG9S vendor endpoints (0xFF02 / 0xFF03 / 0xFF04).</div>
-        <div
-          id="input-test-box"
-          tabindex="0"
-          style="margin-top:10px;padding:14px;border:1px dashed #2a303c;border-radius:8px;background:#0b0d10;outline:none;cursor:crosshair;"
-        >
-          <div class="label">Click here &amp; press any mouse button (Left / Right / Middle / Side Back / Side Forward) or keyboard key:</div>
-          <div id="input-log" style="margin-top:6px;font-family:monospace;font-size:13px;color:#00d084;">Waiting for input...</div>
-        </div>
-      </section>
     </main>
     <script src="main.js"></script>
   </body>

@@ -2,8 +2,13 @@ const invoke = window.__TAURI__?.core?.invoke;
 const listen = window.__TAURI__?.event?.listen;
 
 let currentProfile = null;
+let autoSaveTimer = null;
 
 const el = (id) => document.getElementById(id);
+
+function setSyncStatus(text) {
+  el("sync-status").textContent = text;
+}
 
 function setRemapControl(selId, vkId, action) {
   const sel = el(selId);
@@ -47,6 +52,7 @@ function readRemapControl(selId, vkId) {
 
 function renderActiveProfile(p) {
   currentProfile = p;
+  el("btn-del-profile").disabled = p.id === "default";
   el("linked-apps").value = (p.linked_apps || []).join(", ");
 
   const bindings = p.bindings || [];
@@ -59,23 +65,31 @@ function renderActiveProfile(p) {
   el("sel-sensor-mode").value = m.sensor_mode;
   el("rng-debounce").value = m.debounce_ms;
   el("lbl-debounce").textContent = m.debounce_ms;
-
   el("chk-angle-snap").checked = m.angle_snapping;
   el("chk-ripple").checked = m.ripple_control;
 
   const dpiBox = el("dpi-stages");
   dpiBox.innerHTML = "";
   m.dpi_stages.forEach((st, idx) => {
-    const div = document.createElement("div");
-    div.className = "dpi-item" + (idx === m.active_dpi_index ? " active" : "");
-    div.innerHTML = `
-      <label class="row" style="font-size:11px;">
+    const card = document.createElement("div");
+    card.className = "dpi-card" + (idx === m.active_dpi_index ? " active" : "");
+    card.innerHTML = `
+      <label class="dpi-card-head">
         <input type="radio" name="active-dpi" value="${idx}" ${idx === m.active_dpi_index ? "checked" : ""} />
-        Stage ${idx + 1}
+        <span>Stage ${idx + 1}</span>
       </label>
       <input type="number" min="50" max="12000" step="50" value="${st.x_dpi}" data-dpi-idx="${idx}" />
     `;
-    dpiBox.appendChild(div);
+    const radio = card.querySelector('input[type="radio"]');
+    const num = card.querySelector('input[type="number"]');
+    radio.onchange = () => {
+      document.querySelectorAll(".dpi-card").forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      applyCurrentPresetNow();
+    };
+    num.oninput = () => scheduleAutoApply(300);
+    num.onchange = () => applyCurrentPresetNow();
+    dpiBox.appendChild(card);
   });
 }
 
@@ -113,6 +127,28 @@ function collectProfileEdits() {
   return p;
 }
 
+async function applyCurrentPresetNow() {
+  clearTimeout(autoSaveTimer);
+  if (!invoke || !currentProfile) return;
+  const updated = collectProfileEdits();
+  if (!updated) return;
+  setSyncStatus(`Applying to ${updated.name}...`);
+  try {
+    currentProfile = await invoke("upsert_profile", { profile: updated });
+    setSyncStatus(`Applied to ${currentProfile.name}`);
+  } catch (err) {
+    setSyncStatus(`Error: ${err}`);
+  }
+}
+
+function scheduleAutoApply(delayMs = 220) {
+  clearTimeout(autoSaveTimer);
+  if (currentProfile) {
+    setSyncStatus(`Pending (${currentProfile.name})...`);
+  }
+  autoSaveTimer = setTimeout(applyCurrentPresetNow, delayMs);
+}
+
 async function refreshProfiles() {
   if (!invoke) return;
   const [profiles, active] = await Promise.all([
@@ -124,11 +160,14 @@ async function refreshProfiles() {
   listEl.innerHTML = "";
   for (const p of profiles) {
     const btn = document.createElement("button");
-    btn.className = "profile-btn" + (p.id === active.id ? " active" : "");
+    btn.className = "preset-btn" + (p.id === active.id ? " active" : "");
     btn.textContent = p.name;
     btn.onclick = async () => {
-      const updated = await invoke("switch_profile", { profileId: p.id });
-      renderActiveProfile(updated);
+      clearTimeout(autoSaveTimer);
+      setSyncStatus(`Switching to ${p.name}...`);
+      const switched = await invoke("switch_profile", { profileId: p.id });
+      renderActiveProfile(switched);
+      setSyncStatus(`Applied: ${switched.name}`);
       await refreshProfiles();
     };
     listEl.appendChild(btn);
@@ -140,7 +179,7 @@ async function refreshBattery() {
   if (!invoke) return;
   try {
     const bat = await invoke("read_battery");
-    const chg = bat.is_charging ? " (Charging)" : "";
+    const chg = bat.is_charging ? " ⚡" : "";
     el("battery-status").textContent = `${bat.level_percent}% (${bat.voltage_mv} mV)${chg}`;
   } catch {
     el("battery-status").textContent = "-";
@@ -149,24 +188,27 @@ async function refreshBattery() {
 
 async function scanMouse() {
   if (!invoke) return;
+  const dot = el("device-dot");
   try {
     const devices = await invoke("scan_mouse");
     if (devices.length === 0) {
-      el("device-status").textContent = "Disconnected (VID 0x3554 not found)";
+      dot.classList.remove("online");
+      el("device-status").textContent = "Disconnected";
       el("battery-status").textContent = "-";
     } else {
-      el("device-status").textContent = `${devices[0].mode} (PID 0x${devices[0].product_id
-        .toString(16)
-        .toUpperCase()}, ${devices.length} HID interfaces)`;
+      dot.classList.add("online");
+      el("device-status").textContent =
+        devices[0].mode === "Wired" ? "Wired USB-C" : "2.4GHz Wireless";
       await refreshBattery();
     }
   } catch (err) {
+    dot.classList.remove("online");
     el("device-status").textContent = `Error: ${err}`;
   }
 }
 
+// Header & Preset actions
 el("btn-scan").onclick = scanMouse;
-el("rng-debounce").oninput = (e) => (el("lbl-debounce").textContent = e.target.value);
 
 el("chk-auto-switch").onchange = async (e) => {
   if (invoke) await invoke("set_auto_switch", { enabled: e.target.checked });
@@ -176,42 +218,11 @@ el("chk-remap-enabled").onchange = async (e) => {
   if (invoke) await invoke("set_remap_enabled", { enabled: e.target.checked });
 };
 
-for (const [selId, vkId] of [
-  ["sel-remap-back", "vk-remap-back"],
-  ["sel-remap-forward", "vk-remap-forward"],
-]) {
-  el(selId).onchange = () => {
-    el(vkId).disabled = el(selId).value !== "Custom";
-  };
-}
-
-async function saveCurrentProfile() {
-  if (!invoke) return;
-  const updated = collectProfileEdits();
-  if (!updated) return;
-  await invoke("upsert_profile", { profile: updated });
-  await refreshProfiles();
-}
-
-el("btn-save-profile").onclick = saveCurrentProfile;
-el("btn-apply-remap").onclick = saveCurrentProfile;
-
-el("btn-apply-hw").onclick = async () => {
-  if (!invoke) return;
-  el("hw-sync-status").textContent = "Syncing to mouse...";
-  try {
-    await saveCurrentProfile();
-    const count = await invoke("apply_hardware_config");
-    el("hw-sync-status").textContent = `Synced (${count} HID packets ACKed)`;
-  } catch (err) {
-    el("hw-sync-status").textContent = `Saved locally (${err})`;
-  }
-};
-
 el("btn-add-profile").onclick = async () => {
   if (!invoke || !currentProfile) return;
   const name = el("new-profile-name").value.trim();
   if (!name) return;
+  clearTimeout(autoSaveTimer);
   const p = structuredClone(currentProfile);
   p.id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36);
   p.name = name;
@@ -219,93 +230,58 @@ el("btn-add-profile").onclick = async () => {
   el("new-profile-name").value = "";
   await invoke("upsert_profile", { profile: p });
   await refreshProfiles();
+  setSyncStatus(`Created & applied ${name}`);
 };
 
 el("btn-del-profile").onclick = async () => {
-  if (!invoke || !currentProfile) return;
+  if (!invoke || !currentProfile || currentProfile.id === "default") return;
+  clearTimeout(autoSaveTimer);
   try {
     await invoke("delete_profile", { profileId: currentProfile.id });
     await refreshProfiles();
+    setSyncStatus("Preset deleted");
   } catch (err) {
-    alert(err);
+    setSyncStatus(`Error: ${err}`);
   }
 };
 
-el("btn-test-macro").onclick = async () => {
-  if (!invoke) return;
-  const vk = parseInt(el("macro-vk").value, 16) || 0x20;
-  const times = Math.max(1, Number(el("macro-repeat").value) || 1);
-  el("macro-status").textContent = "Waiting 2 seconds... focus Notepad now!";
-  setTimeout(async () => {
-    await invoke("test_macro", {
-      macroDef: {
-        id: "test",
-        name: el("macro-name").value,
-        repeat: { Times: times },
-        steps: [
-          { KeyDown: { vk_code: vk } },
-          { DelayMs: 25 },
-          { KeyUp: { vk_code: vk } },
-          { DelayMs: 50 },
-        ],
-      },
-    });
-    el("macro-status").textContent = `Sent macro (${times}x VK 0x${vk.toString(16).toUpperCase()})!`;
-  }, 2000);
+// Auto-apply bindings on any Sensor / Remap / Linked-Apps change
+el("linked-apps").oninput = () => scheduleAutoApply(350);
+el("linked-apps").onchange = applyCurrentPresetNow;
+el("sel-report-rate").onchange = applyCurrentPresetNow;
+el("sel-sensor-mode").onchange = applyCurrentPresetNow;
+el("chk-angle-snap").onchange = applyCurrentPresetNow;
+el("chk-ripple").onchange = applyCurrentPresetNow;
+
+el("rng-debounce").oninput = (e) => {
+  el("lbl-debounce").textContent = e.target.value;
+  scheduleAutoApply(180);
 };
+el("rng-debounce").onchange = applyCurrentPresetNow;
+
+for (const [selId, vkId] of [
+  ["sel-remap-back", "vk-remap-back"],
+  ["sel-remap-forward", "vk-remap-forward"],
+]) {
+  el(selId).onchange = () => {
+    el(vkId).disabled = el(selId).value !== "Custom";
+    applyCurrentPresetNow();
+  };
+  el(vkId).oninput = () => scheduleAutoApply(300);
+  el(vkId).onchange = applyCurrentPresetNow;
+}
 
 if (listen) {
   listen("foreground-app", (ev) => {
     el("fg-app").textContent = ev.payload || "-";
   });
   listen("profile-switched", (ev) => {
+    clearTimeout(autoSaveTimer);
     renderActiveProfile(ev.payload);
+    setSyncStatus(`Applied: ${ev.payload.name}`);
     refreshProfiles();
   });
 }
-
-el("btn-probe-hid").onclick = async () => {
-  if (!invoke) return;
-  el("hid-probe-out").textContent = "Probing vendor HID endpoints...";
-  try {
-    const res = await invoke("probe_hid_io");
-    el("hid-probe-out").textContent = res
-      .map(
-        (r) =>
-          `UP 0x${r.usage_page.toString(16).toUpperCase()} / U 0x${r.usage
-            .toString(16)
-            .toUpperCase()}: opened=${r.opened}, bytes=${r.bytes_read}` +
-          (r.sample_hex ? ` [${r.sample_hex}]` : "") +
-          (r.error ? ` (${r.error})` : "")
-      )
-      .join(" | ");
-  } catch (err) {
-    el("hid-probe-out").textContent = `Error: ${err}`;
-  }
-};
-
-const testBox = el("input-test-box");
-const inputLog = el("input-log");
-const btnNames = ["Left (0)", "Middle (1)", "Right (2)", "Side Back / Mouse4 (3)", "Side Forward / Mouse5 (4)"];
-
-testBox.addEventListener("contextmenu", (e) => e.preventDefault());
-testBox.addEventListener("mousedown", (e) => {
-  e.preventDefault();
-  testBox.focus();
-  inputLog.textContent = `MouseDown: ${btnNames[e.button] || "Button " + e.button}`;
-});
-testBox.addEventListener("mouseup", (e) => {
-  e.preventDefault();
-  inputLog.textContent = `MouseUp: ${btnNames[e.button] || "Button " + e.button}`;
-});
-testBox.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  inputLog.textContent = `Wheel: ${e.deltaY < 0 ? "Scroll Up" : "Scroll Down"}`;
-});
-testBox.addEventListener("keydown", (e) => {
-  e.preventDefault();
-  inputLog.textContent = `KeyDown: ${e.key} (code=${e.code}, keyCode=${e.keyCode})`;
-});
 
 scanMouse();
 refreshProfiles();
@@ -315,7 +291,7 @@ if (invoke) {
   });
   invoke("get_hook_status").then(([ok, err]) => {
     el("hook-status").textContent = ok
-      ? "Hook active (WH_MOUSE_LL)"
+      ? "Hook active"
       : `Hook error: ${err || "unknown"}`;
   });
 }

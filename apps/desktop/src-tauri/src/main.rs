@@ -56,6 +56,18 @@ fn spawn_hardware_sync(cfg: MouseConfig) {
     });
 }
 
+fn update_tray_tooltip(app: &tauri::AppHandle, p: &Profile) {
+    if let Some(tray) = app.tray_by_id("wg9s-tray") {
+        let active_dpi = p
+            .mouse
+            .dpi_stages
+            .get(p.mouse.active_dpi_index as usize)
+            .map(|s| s.x_dpi)
+            .unwrap_or(800);
+        let _ = tray.set_tooltip(Some(&format!("WG9S: {} ({} DPI)", p.name, active_dpi)));
+    }
+}
+
 #[tauri::command]
 async fn get_profiles(state: State<'_, AppState>) -> Result<Vec<Profile>, String> {
     let mgr = state.profiles.read().await;
@@ -69,34 +81,49 @@ async fn get_active_profile(state: State<'_, AppState>) -> Result<Profile, Strin
 }
 
 #[tauri::command]
-async fn switch_profile(state: State<'_, AppState>, profile_id: String) -> Result<Profile, String> {
+async fn switch_profile(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<Profile, String> {
     let mut mgr = state.profiles.write().await;
     let switched = mgr.switch_to(&profile_id).cloned().map_err(|e| e.to_string())?;
     sync_remap_from_profile(&state.remap_state, &switched);
     spawn_hardware_sync(switched.mouse.clone());
+    update_tray_tooltip(&app, &switched);
     Ok(switched)
 }
 
 #[tauri::command]
-async fn upsert_profile(state: State<'_, AppState>, profile: Profile) -> Result<Profile, String> {
+async fn upsert_profile(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    profile: Profile,
+) -> Result<Profile, String> {
     let mut mgr = state.profiles.write().await;
     let id = profile.id.clone();
     mgr.upsert_profile(profile.clone());
     let active = mgr.switch_to(&id).map_err(|e| e.to_string())?.clone();
     sync_remap_from_profile(&state.remap_state, &active);
     mgr.save_to_disk().map_err(|e| e.to_string())?;
-    spawn_hardware_sync(active.mouse);
+    spawn_hardware_sync(active.mouse.clone());
+    update_tray_tooltip(&app, &active);
     Ok(profile)
 }
 
 #[tauri::command]
-async fn delete_profile(state: State<'_, AppState>, profile_id: String) -> Result<(), String> {
+async fn delete_profile(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<(), String> {
     let mut mgr = state.profiles.write().await;
     mgr.delete_profile(&profile_id).map_err(|e| e.to_string())?;
     let active = mgr.active_profile().clone();
     sync_remap_from_profile(&state.remap_state, &active);
     mgr.save_to_disk().map_err(|e| e.to_string())?;
-    spawn_hardware_sync(active.mouse);
+    spawn_hardware_sync(active.mouse.clone());
+    update_tray_tooltip(&app, &active);
     Ok(())
 }
 
@@ -220,7 +247,6 @@ fn main() {
                         let app_handle = tray.app_handle().clone();
                         let profiles_ref = tray_profiles.clone();
                         let remap_ref = tray_remap.clone();
-                        let tray_handle = tray.clone();
                         tauri::async_runtime::spawn(async move {
                             let switched = {
                                 let mut mgr = profiles_ref.write().await;
@@ -238,16 +264,7 @@ fn main() {
                             if let Some(p) = switched {
                                 sync_remap_from_profile(&remap_ref, &p);
                                 spawn_hardware_sync(p.mouse.clone());
-                                let active_dpi = p
-                                    .mouse
-                                    .dpi_stages
-                                    .get(p.mouse.active_dpi_index as usize)
-                                    .map(|s| s.x_dpi)
-                                    .unwrap_or(800);
-                                let _ = tray_handle.set_tooltip(Some(&format!(
-                                    "WG9S: {} ({} DPI)",
-                                    p.name, active_dpi
-                                )));
+                                update_tray_tooltip(&app_handle, &p);
                                 let _ = app_handle.emit("profile-switched", p);
                             }
                         });
