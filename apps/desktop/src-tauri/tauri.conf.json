@@ -16,6 +16,7 @@
         "height": 580,
         "minWidth": 780,
         "minHeight": 500,
+        "backgroundColor": "#0E0E11",
         "resizable": true
       },
       {
@@ -38,7 +39,10 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/icon.ico"
     ]
