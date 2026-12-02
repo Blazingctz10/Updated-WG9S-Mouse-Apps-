@@ -1,4 +1,5 @@
 /target
+/dist
 /debug
 /.rustc_info.json
 /CACHEDIR.TAG

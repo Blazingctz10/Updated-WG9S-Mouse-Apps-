@@ -72,3 +72,26 @@ $env:CARGO_TARGET_DIR = "$env:LOCALAPPDATA\wg9s-target"
 cargo test --workspace
 cargo run -p wg9s-desktop
 ```
+
+## Packaging (Windows Installer & Portable `.exe`)
+
+### Prerequisites
+```powershell
+cargo install tauri-cli --locked
+scoop install nsis
+```
+
+### Build NSIS Installer (`Setup.exe`)
+```powershell
+$env:CARGO_TARGET_DIR = "$env:LOCALAPPDATA\wg9s-target"
+cd apps\desktop\src-tauri
+cargo tauri build --bundles nsis
+```
+Output installer: `%LOCALAPPDATA%\wg9s-target\release\bundle\nsis\FK9S Fantech_0.1.0_x64-setup.exe`
+
+### Build Portable Standalone `.exe`
+```powershell
+$env:CARGO_TARGET_DIR = "$env:LOCALAPPDATA\wg9s-target"
+cargo build --release -p wg9s-desktop
+```
+> **Note (MinGW):** Keep `WebView2Loader.dll` in the same folder as the portable `.exe`. The NSIS installer bundles it automatically.
