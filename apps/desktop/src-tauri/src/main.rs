@@ -88,6 +88,9 @@ async fn switch_profile(
 ) -> Result<Profile, String> {
     let mut mgr = state.profiles.write().await;
     let switched = mgr.switch_to(&profile_id).cloned().map_err(|e| e.to_string())?;
+    state
+        .auto_switch_enabled
+        .store(switched.auto_switch_enabled, Ordering::Relaxed);
     sync_remap_from_profile(&state.remap_state, &switched);
     let _ = mgr.save_to_disk();
     spawn_hardware_sync(switched.mouse.clone());
@@ -105,6 +108,9 @@ async fn upsert_profile(
     let id = profile.id.clone();
     mgr.upsert_profile(profile.clone());
     let active = mgr.switch_to(&id).map_err(|e| e.to_string())?.clone();
+    state
+        .auto_switch_enabled
+        .store(active.auto_switch_enabled, Ordering::Relaxed);
     sync_remap_from_profile(&state.remap_state, &active);
     mgr.save_to_disk().map_err(|e| e.to_string())?;
     spawn_hardware_sync(active.mouse.clone());
@@ -121,6 +127,9 @@ async fn delete_profile(
     let mut mgr = state.profiles.write().await;
     mgr.delete_profile(&profile_id).map_err(|e| e.to_string())?;
     let active = mgr.active_profile().clone();
+    state
+        .auto_switch_enabled
+        .store(active.auto_switch_enabled, Ordering::Relaxed);
     sync_remap_from_profile(&state.remap_state, &active);
     mgr.save_to_disk().map_err(|e| e.to_string())?;
     spawn_hardware_sync(active.mouse.clone());
@@ -192,11 +201,7 @@ fn main() {
             }
 
             let remap_state: SharedRemapState =
-                Arc::new(std::sync::RwLock::new(ActiveRemapState {
-                    enabled: true,
-                    back: None,
-                    forward: None,
-                }));
+                Arc::new(std::sync::RwLock::new(ActiveRemapState::default()));
             sync_remap_from_profile(&remap_state, mgr.active_profile());
 
             let (macro_tx, mut macro_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
@@ -205,8 +210,9 @@ fn main() {
                 Err(e) => (None, Some(e.to_string())),
             };
 
+            let initial_auto_switch = mgr.active_profile().auto_switch_enabled;
             let profiles = Arc::new(RwLock::new(mgr));
-            let auto_switch_enabled = Arc::new(AtomicBool::new(true));
+            let auto_switch_enabled = Arc::new(AtomicBool::new(initial_auto_switch));
 
             app.manage(AppState {
                 profiles: profiles.clone(),

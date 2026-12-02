@@ -10,6 +10,7 @@ pub struct ActiveRemapState {
     pub enabled: bool,
     pub back: Option<ButtonAction>,
     pub forward: Option<ButtonAction>,
+    pub middle: Option<ButtonAction>,
 }
 
 pub type SharedRemapState = Arc<RwLock<ActiveRemapState>>;
@@ -19,20 +20,22 @@ static MACRO_TX: OnceLock<std::sync::Mutex<Option<UnboundedSender<String>>>> = O
 
 /// Updates the lock-free/low-contention remap state from the active profile.
 pub fn sync_remap_from_profile(state: &SharedRemapState, profile: &Profile) {
-    let back = profile
-        .bindings
-        .iter()
-        .find(|(btn, _)| *btn == MouseButton::Back)
-        .map(|(_, action)| action.clone());
-    let forward = profile
-        .bindings
-        .iter()
-        .find(|(btn, _)| *btn == MouseButton::Forward)
-        .map(|(_, action)| action.clone());
+    let find = |target: MouseButton| {
+        profile
+            .bindings
+            .iter()
+            .find(|(btn, _)| *btn == target)
+            .map(|(_, action)| action.clone())
+    };
+    let back = find(MouseButton::Back);
+    let forward = find(MouseButton::Forward);
+    let middle = find(MouseButton::Middle);
 
     if let Ok(mut guard) = state.write() {
+        guard.enabled = profile.remap_enabled;
         guard.back = back;
         guard.forward = forward;
+        guard.middle = middle;
     }
 }
 
@@ -43,12 +46,13 @@ pub fn set_remap_enabled(state: &SharedRemapState, enabled: bool) {
     }
 }
 
-/// Resolves which `ButtonAction` applies for a Win32 XBUTTON (`1` = Back/Mouse4, `2` = Forward/Mouse5).
+/// Resolves which `ButtonAction` applies for a Win32 button (`0` = Middle, `1` = Back/Mouse4, `2` = Forward/Mouse5).
 pub fn resolve_xbutton_action(state: &ActiveRemapState, xbutton: u16) -> Option<&ButtonAction> {
     if !state.enabled {
         return None;
     }
     match xbutton {
+        0 => state.middle.as_ref(),
         1 => state.back.as_ref(),
         2 => state.forward.as_ref(),
         _ => None,
@@ -185,7 +189,8 @@ unsafe extern "system" fn low_level_mouse_proc(
     l_param: windows_sys::Win32::Foundation::LPARAM,
 ) -> windows_sys::Win32::Foundation::LRESULT {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, HC_ACTION, LLMHF_INJECTED, MSLLHOOKSTRUCT, WM_XBUTTONDOWN, WM_XBUTTONUP,
+        CallNextHookEx, HC_ACTION, LLMHF_INJECTED, MSLLHOOKSTRUCT, WM_MBUTTONDOWN, WM_MBUTTONUP,
+        WM_XBUTTONDOWN, WM_XBUTTONUP,
     };
 
     if n_code != HC_ACTION as i32 {
@@ -193,7 +198,9 @@ unsafe extern "system" fn low_level_mouse_proc(
     }
 
     let msg = w_param as u32;
-    if msg != WM_XBUTTONDOWN && msg != WM_XBUTTONUP {
+    let is_middle = msg == WM_MBUTTONDOWN || msg == WM_MBUTTONUP;
+    let is_xbutton = msg == WM_XBUTTONDOWN || msg == WM_XBUTTONUP;
+    if !is_middle && !is_xbutton {
         return CallNextHookEx(std::ptr::null_mut(), n_code, w_param, l_param);
     }
 
@@ -203,12 +210,16 @@ unsafe extern "system" fn low_level_mouse_proc(
         return CallNextHookEx(std::ptr::null_mut(), n_code, w_param, l_param);
     }
 
-    let xbutton = ((ms.mouseData >> 16) & 0xFFFF) as u16;
-    let is_down = msg == WM_XBUTTONDOWN;
+    let btn_id = if is_middle {
+        0u16
+    } else {
+        ((ms.mouseData >> 16) & 0xFFFF) as u16
+    };
+    let is_down = msg == WM_XBUTTONDOWN || msg == WM_MBUTTONDOWN;
 
     let decision = if let Some(state_lock) = REMAP_STATE.get() {
         if let Ok(state) = state_lock.try_read() {
-            decide_action(resolve_xbutton_action(&state, xbutton), is_down)
+            decide_action(resolve_xbutton_action(&state, btn_id), is_down)
         } else {
             HookDecision::PassThrough
         }
@@ -250,6 +261,7 @@ mod tests {
             forward: Some(ButtonAction::ComboKey {
                 keys: vec![0x11, 0x43],
             }),
+            middle: Some(ButtonAction::Disabled),
         };
 
         assert_eq!(

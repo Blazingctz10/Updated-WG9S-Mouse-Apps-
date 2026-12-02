@@ -35,6 +35,7 @@ function updateTelemetryAndCallouts(p) {
   el("tel-hz").textContent = RATE_LABELS[m.report_rate] || m.report_rate;
   el("tel-db").textContent = `${m.debounce_ms} ms`;
 
+  el("chip-middle").textContent = `M3: ${actionLabel("sel-remap-middle", "vk-remap-middle")}`;
   el("chip-back").textContent = `M4: ${actionLabel("sel-remap-back", "vk-remap-back")}`;
   el("chip-forward").textContent = `M5: ${actionLabel("sel-remap-forward", "vk-remap-forward")}`;
 }
@@ -91,9 +92,12 @@ function renderActiveProfile(p) {
   el("active-preset-title").value = p.name;
   el("btn-del-profile").disabled = p.id === "default";
   el("linked-apps").value = (p.linked_apps || []).join(", ");
+  el("chk-remap-enabled").checked = p.remap_enabled !== false;
+  el("chk-auto-switch").checked = p.auto_switch_enabled !== false;
 
   const bindings = p.bindings || [];
   const findBinding = (btn) => bindings.find(([b]) => b === btn)?.[1];
+  setRemapControl("sel-remap-middle", "vk-remap-middle", findBinding("Middle"));
   setRemapControl("sel-remap-back", "vk-remap-back", findBinding("Back"));
   setRemapControl("sel-remap-forward", "vk-remap-forward", findBinding("Forward"));
 
@@ -141,6 +145,8 @@ function collectProfileEdits() {
     .value.split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  p.remap_enabled = el("chk-remap-enabled").checked;
+  p.auto_switch_enabled = el("chk-auto-switch").checked;
 
   const m = p.mouse;
   m.report_rate = selectedRate;
@@ -160,8 +166,9 @@ function collectProfileEdits() {
   });
 
   const otherBindings = (p.bindings || []).filter(
-    ([btn]) => btn !== "Back" && btn !== "Forward"
+    ([btn]) => btn !== "Back" && btn !== "Forward" && btn !== "Middle"
   );
+  otherBindings.push(["Middle", readRemapControl("sel-remap-middle", "vk-remap-middle")]);
   otherBindings.push(["Back", readRemapControl("sel-remap-back", "vk-remap-back")]);
   otherBindings.push(["Forward", readRemapControl("sel-remap-forward", "vk-remap-forward")]);
   p.bindings = otherBindings;
@@ -275,13 +282,23 @@ async function scanMouse() {
 }
 
 function focusSideButton(which) {
+  el("svg-btn-middle").classList.toggle("selected", which === "middle");
   el("svg-btn-back").classList.toggle("selected", which === "back");
   el("svg-btn-forward").classList.toggle("selected", which === "forward");
+  el("chip-middle").classList.toggle("active", which === "middle");
   el("chip-back").classList.toggle("active", which === "back");
   el("chip-forward").classList.toggle("active", which === "forward");
-  el(which === "back" ? "sel-remap-back" : "sel-remap-forward").focus();
+  const target =
+    which === "middle"
+      ? "sel-remap-middle"
+      : which === "back"
+        ? "sel-remap-back"
+        : "sel-remap-forward";
+  el(target).focus();
 }
 
+el("svg-btn-middle").onclick = () => focusSideButton("middle");
+el("chip-middle").onclick = () => focusSideButton("middle");
 el("svg-btn-back").onclick = () => focusSideButton("back");
 el("chip-back").onclick = () => focusSideButton("back");
 el("svg-btn-forward").onclick = () => focusSideButton("forward");
@@ -289,13 +306,8 @@ el("chip-forward").onclick = () => focusSideButton("forward");
 
 el("btn-scan").onclick = scanMouse;
 
-el("chk-auto-switch").onchange = async (e) => {
-  if (invoke) await invoke("set_auto_switch", { enabled: e.target.checked });
-};
-
-el("chk-remap-enabled").onchange = async (e) => {
-  if (invoke) await invoke("set_remap_enabled", { enabled: e.target.checked });
-};
+el("chk-auto-switch").onchange = applyCurrentPresetNow;
+el("chk-remap-enabled").onchange = applyCurrentPresetNow;
 
 el("btn-add-profile").onclick = async () => {
   if (!invoke || !currentProfile) return;
@@ -347,6 +359,7 @@ el("rng-debounce").oninput = (e) => {
 el("rng-debounce").onchange = applyCurrentPresetNow;
 
 for (const [selId, vkId] of [
+  ["sel-remap-middle", "vk-remap-middle"],
   ["sel-remap-back", "vk-remap-back"],
   ["sel-remap-forward", "vk-remap-forward"],
 ]) {
@@ -373,9 +386,6 @@ if (listen) {
 scanMouse();
 refreshProfiles();
 if (invoke) {
-  invoke("get_remap_enabled").then((enabled) => {
-    el("chk-remap-enabled").checked = enabled;
-  });
   invoke("get_hook_status").then(([ok, err]) => {
     el("hook-status").textContent = ok
       ? "Hook: active"

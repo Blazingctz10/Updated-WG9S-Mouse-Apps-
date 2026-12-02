@@ -311,9 +311,17 @@ pub struct Profile {
     pub name: String,
     /// Optional executable names (e.g. `["VALORANT-Win64-Shipping.exe"]`) for auto-switching.
     pub linked_apps: Vec<String>,
+    #[serde(default = "default_true")]
+    pub remap_enabled: bool,
+    #[serde(default = "default_true")]
+    pub auto_switch_enabled: bool,
     pub mouse: MouseConfig,
     pub bindings: Vec<(MouseButton, ButtonAction)>,
     pub macros: Vec<MacroDefinition>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Profile {
@@ -322,6 +330,8 @@ impl Default for Profile {
             id: "default".to_string(),
             name: "Default".to_string(),
             linked_apps: Vec::new(),
+            remap_enabled: true,
+            auto_switch_enabled: true,
             mouse: MouseConfig::default(),
             bindings: Vec::new(),
             macros: Vec::new(),
