@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FK9S Quick Switch</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Alata&family=Instrument+Sans:wght@400;600&family=Source+Code+Pro:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      html,
+      body {
+        overflow: hidden;
+        background: var(--bg);
+      }
+      .tray-shell {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--outline-variant);
+        background: var(--surface);
+        padding: 12px;
+        gap: 10px;
+      }
+      .tray-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--outline-variant);
+      }
+      .tray-brand {
+        font-family: var(--font-display);
+        font-size: 15px;
+        color: var(--on-surface);
+      }
+      .tray-bat {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--success);
+      }
+      .tray-bat.low {
+        color: var(--warning);
+      }
+      .tray-profiles {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .tray-footer {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--outline-variant);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="tray-shell">
+      <header class="tray-head">
+        <span class="tray-brand">FK9S Fantech</span>
+        <span id="tray-bat" class="tray-bat">-</span>
+      </header>
+
+      <span class="section-label">Quick Switch Profile</span>
+      <div id="tray-list" class="tray-profiles"></div>
+
+      <footer class="tray-footer">
+        <button id="btn-tray-open" type="button" class="btn-ghost">Open App</button>
+        <button id="btn-tray-quit" type="button" class="btn-danger-ghost">Quit</button>
+      </footer>
+    </div>
+    <script src="tray.js"></script>
+  </body>
+</html>

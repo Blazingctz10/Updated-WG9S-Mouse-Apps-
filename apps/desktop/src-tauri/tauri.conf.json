@@ -10,12 +10,25 @@
     "withGlobalTauri": true,
     "windows": [
       {
+        "label": "main",
         "title": "FK9S Fantech — Precision Mouse Utility",
         "width": 1160,
         "height": 700,
         "minWidth": 960,
         "minHeight": 620,
         "resizable": true
+      },
+      {
+        "label": "tray",
+        "title": "FK9S Quick Switch",
+        "url": "tray.html",
+        "width": 256,
+        "height": 320,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false
       }
     ],
     "security": {
