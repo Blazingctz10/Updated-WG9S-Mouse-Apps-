@@ -26,8 +26,9 @@ cargo run -p wg9s-desktop
 
 ## Completed Tasks
 1. Verified Fantech WG9S Quick Start Guide (`Kanata_S_Wireless_WG9S_QSG_24062402.pdf`): 6 buttons (Left, Right, Middle, DPI, Forward, Back), Wired + 2.4GHz StrikeSpeed Wireless (no Bluetooth), PAW3311 (300 IPS, 35G, 1000 Hz), 300 mAh (±70h), no RGB LED bar.
-2. Implemented **Side Button Remap** (`Mouse4` / `Mouse5` -> keyboard key, combo, disabled, or macro) via Win32 `WH_MOUSE_LL` hook in `wg9s-daemon` (`mouse_hook.rs`), wired to `wg9s-desktop` and UI.
-3. Reverse-engineered the 17-byte HID protocol (`Report ID 0x08`, `0x55 - sum` checksum, PAW3311 DPI table, Flash offsets) from `hidusb.dll` inside `Mouse Drive Beta.exe`, and implemented `read_battery` + `apply_mouse_config` in `wg9s-hid` wired to `wg9s-desktop` & UI.
+2. Implemented **Button Remap** (`Middle`, `Mouse4`, `Mouse5` -> keyboard key, combo, disabled, or macro) via Win32 `WH_MOUSE_LL` hook in `wg9s-daemon` (`mouse_hook.rs`).
+3. Reverse-engineered the 17-byte HID protocol (`Report ID 0x08`, `0x55 - sum` checksum, PAW3311 DPI table, Flash offsets) from `hidusb.dll` inside `Mouse Drive Beta.exe`, and implemented `read_battery` + `apply_mouse_config` in `wg9s-hid`.
+4. Built **FK9S Fantech** UI using the **Kuro** design system (220px left rail, hardware SVG stage, unified per-profile settings, persistent active profile, Rename/Delete/Save confirmation, and tray left-click preset cycling).
 
 ## Next Tasks
-1. Test live hardware sync (DPI, Polling Rate, Debounce, Battery) with physical WG9S mouse connected, and add onboard button/macro flash sync if desired.
+1. Add optional onboard macro/UI editor and release installer packaging (`cargo tauri build`).
