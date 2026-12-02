@@ -3,11 +3,47 @@ const listen = window.__TAURI__?.event?.listen;
 
 let currentProfile = null;
 let autoSaveTimer = null;
+let selectedRate = "Hz1000";
 
 const el = (id) => document.getElementById(id);
 
+const RATE_LABELS = {
+  Hz125: "125 Hz",
+  Hz250: "250 Hz",
+  Hz500: "500 Hz",
+  Hz1000: "1000 Hz",
+};
+
 function setSyncStatus(text) {
   el("sync-status").textContent = text;
+}
+
+function actionLabel(selId, vkId) {
+  const sel = el(selId);
+  const val = sel.value;
+  if (val === "Default") return "Default";
+  if (val === "Disabled") return "Disabled";
+  if (val === "Custom") return el(vkId).value.toUpperCase();
+  const text = sel.options[sel.selectedIndex]?.text || val;
+  return text.replace(/\s*\(.*\)$/, "");
+}
+
+function updateTelemetryAndCallouts(p) {
+  const m = p.mouse;
+  const activeStage = m.dpi_stages[m.active_dpi_index] || m.dpi_stages[0];
+  el("tel-dpi").textContent = activeStage ? activeStage.x_dpi : "-";
+  el("tel-hz").textContent = RATE_LABELS[m.report_rate] || m.report_rate;
+  el("tel-db").textContent = `${m.debounce_ms} ms`;
+
+  el("chip-back").textContent = `M4: ${actionLabel("sel-remap-back", "vk-remap-back")}`;
+  el("chip-forward").textContent = `M5: ${actionLabel("sel-remap-forward", "vk-remap-forward")}`;
+}
+
+function setRateSegmented(rate) {
+  selectedRate = rate;
+  document.querySelectorAll("#seg-report-rate .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.rate === rate);
+  });
 }
 
 function setRemapControl(selId, vkId, action) {
@@ -52,6 +88,7 @@ function readRemapControl(selId, vkId) {
 
 function renderActiveProfile(p) {
   currentProfile = p;
+  el("active-preset-title").textContent = p.name;
   el("btn-del-profile").disabled = p.id === "default";
   el("linked-apps").value = (p.linked_apps || []).join(", ");
 
@@ -61,7 +98,7 @@ function renderActiveProfile(p) {
   setRemapControl("sel-remap-forward", "vk-remap-forward", findBinding("Forward"));
 
   const m = p.mouse;
-  el("sel-report-rate").value = m.report_rate;
+  setRateSegmented(m.report_rate);
   el("sel-sensor-mode").value = m.sensor_mode;
   el("rng-debounce").value = m.debounce_ms;
   el("lbl-debounce").textContent = m.debounce_ms;
@@ -75,8 +112,8 @@ function renderActiveProfile(p) {
     card.className = "dpi-card" + (idx === m.active_dpi_index ? " active" : "");
     card.innerHTML = `
       <label class="dpi-card-head">
-        <input type="radio" name="active-dpi" value="${idx}" ${idx === m.active_dpi_index ? "checked" : ""} />
         <span>Stage ${idx + 1}</span>
+        <input type="radio" name="active-dpi" value="${idx}" ${idx === m.active_dpi_index ? "checked" : ""} />
       </label>
       <input type="number" min="50" max="12000" step="50" value="${st.x_dpi}" data-dpi-idx="${idx}" />
     `;
@@ -91,6 +128,8 @@ function renderActiveProfile(p) {
     num.onchange = () => applyCurrentPresetNow();
     dpiBox.appendChild(card);
   });
+
+  updateTelemetryAndCallouts(p);
 }
 
 function collectProfileEdits() {
@@ -102,7 +141,7 @@ function collectProfileEdits() {
     .filter(Boolean);
 
   const m = p.mouse;
-  m.report_rate = el("sel-report-rate").value;
+  m.report_rate = selectedRate;
   m.sensor_mode = el("sel-sensor-mode").value;
   m.debounce_ms = Number(el("rng-debounce").value);
   m.angle_snapping = el("chk-angle-snap").checked;
@@ -132,10 +171,11 @@ async function applyCurrentPresetNow() {
   if (!invoke || !currentProfile) return;
   const updated = collectProfileEdits();
   if (!updated) return;
-  setSyncStatus(`Applying to ${updated.name}...`);
+  updateTelemetryAndCallouts(updated);
+  setSyncStatus(`Applying: ${updated.name}`);
   try {
     currentProfile = await invoke("upsert_profile", { profile: updated });
-    setSyncStatus(`Applied to ${currentProfile.name}`);
+    setSyncStatus(`Synced: ${currentProfile.name}`);
   } catch (err) {
     setSyncStatus(`Error: ${err}`);
   }
@@ -144,7 +184,7 @@ async function applyCurrentPresetNow() {
 function scheduleAutoApply(delayMs = 220) {
   clearTimeout(autoSaveTimer);
   if (currentProfile) {
-    setSyncStatus(`Pending (${currentProfile.name})...`);
+    setSyncStatus(`Saving: ${currentProfile.name}`);
   }
   autoSaveTimer = setTimeout(applyCurrentPresetNow, delayMs);
 }
@@ -160,14 +200,14 @@ async function refreshProfiles() {
   listEl.innerHTML = "";
   for (const p of profiles) {
     const btn = document.createElement("button");
-    btn.className = "preset-btn" + (p.id === active.id ? " active" : "");
-    btn.textContent = p.name;
+    btn.className = "preset-item" + (p.id === active.id ? " active" : "");
+    btn.innerHTML = `<span>${p.name}</span><span class="preset-dot"></span>`;
     btn.onclick = async () => {
       clearTimeout(autoSaveTimer);
-      setSyncStatus(`Switching to ${p.name}...`);
+      setSyncStatus(`Switching: ${p.name}`);
       const switched = await invoke("switch_profile", { profileId: p.id });
       renderActiveProfile(switched);
-      setSyncStatus(`Applied: ${switched.name}`);
+      setSyncStatus(`Synced: ${switched.name}`);
       await refreshProfiles();
     };
     listEl.appendChild(btn);
@@ -177,12 +217,18 @@ async function refreshProfiles() {
 
 async function refreshBattery() {
   if (!invoke) return;
+  const batEl = el("battery-status");
+  const mvEl = el("battery-mv");
   try {
     const bat = await invoke("read_battery");
-    const chg = bat.is_charging ? " ⚡" : "";
-    el("battery-status").textContent = `${bat.level_percent}% (${bat.voltage_mv} mV)${chg}`;
+    const chg = bat.is_charging ? " CHG" : "";
+    batEl.textContent = `${bat.level_percent}%${chg}`;
+    batEl.classList.toggle("low", bat.level_percent <= 20);
+    mvEl.textContent = `${bat.voltage_mv} mV`;
   } catch {
-    el("battery-status").textContent = "-";
+    batEl.textContent = "-";
+    batEl.classList.remove("low");
+    mvEl.textContent = "- mV";
   }
 }
 
@@ -195,10 +241,11 @@ async function scanMouse() {
       dot.classList.remove("online");
       el("device-status").textContent = "Disconnected";
       el("battery-status").textContent = "-";
+      el("battery-mv").textContent = "- mV";
     } else {
       dot.classList.add("online");
       el("device-status").textContent =
-        devices[0].mode === "Wired" ? "Wired USB-C" : "2.4GHz Wireless";
+        devices[0].mode === "Wired" ? "Wired" : "2.4GHz";
       await refreshBattery();
     }
   } catch (err) {
@@ -207,7 +254,19 @@ async function scanMouse() {
   }
 }
 
-// Header & Preset actions
+function focusSideButton(which) {
+  el("svg-btn-back").classList.toggle("selected", which === "back");
+  el("svg-btn-forward").classList.toggle("selected", which === "forward");
+  el("chip-back").classList.toggle("active", which === "back");
+  el("chip-forward").classList.toggle("active", which === "forward");
+  el(which === "back" ? "sel-remap-back" : "sel-remap-forward").focus();
+}
+
+el("svg-btn-back").onclick = () => focusSideButton("back");
+el("chip-back").onclick = () => focusSideButton("back");
+el("svg-btn-forward").onclick = () => focusSideButton("forward");
+el("chip-forward").onclick = () => focusSideButton("forward");
+
 el("btn-scan").onclick = scanMouse;
 
 el("chk-auto-switch").onchange = async (e) => {
@@ -230,7 +289,7 @@ el("btn-add-profile").onclick = async () => {
   el("new-profile-name").value = "";
   await invoke("upsert_profile", { profile: p });
   await refreshProfiles();
-  setSyncStatus(`Created & applied ${name}`);
+  setSyncStatus(`Synced: ${name}`);
 };
 
 el("btn-del-profile").onclick = async () => {
@@ -245,16 +304,22 @@ el("btn-del-profile").onclick = async () => {
   }
 };
 
-// Auto-apply bindings on any Sensor / Remap / Linked-Apps change
+document.querySelectorAll("#seg-report-rate .seg-btn").forEach((btn) => {
+  btn.onclick = () => {
+    setRateSegmented(btn.dataset.rate);
+    applyCurrentPresetNow();
+  };
+});
+
 el("linked-apps").oninput = () => scheduleAutoApply(350);
 el("linked-apps").onchange = applyCurrentPresetNow;
-el("sel-report-rate").onchange = applyCurrentPresetNow;
 el("sel-sensor-mode").onchange = applyCurrentPresetNow;
 el("chk-angle-snap").onchange = applyCurrentPresetNow;
 el("chk-ripple").onchange = applyCurrentPresetNow;
 
 el("rng-debounce").oninput = (e) => {
   el("lbl-debounce").textContent = e.target.value;
+  el("tel-db").textContent = `${e.target.value} ms`;
   scheduleAutoApply(180);
 };
 el("rng-debounce").onchange = applyCurrentPresetNow;
@@ -278,7 +343,7 @@ if (listen) {
   listen("profile-switched", (ev) => {
     clearTimeout(autoSaveTimer);
     renderActiveProfile(ev.payload);
-    setSyncStatus(`Applied: ${ev.payload.name}`);
+    setSyncStatus(`Synced: ${ev.payload.name}`);
     refreshProfiles();
   });
 }
@@ -291,7 +356,7 @@ if (invoke) {
   });
   invoke("get_hook_status").then(([ok, err]) => {
     el("hook-status").textContent = ok
-      ? "Hook active"
+      ? "Hook: active"
       : `Hook error: ${err || "unknown"}`;
   });
 }

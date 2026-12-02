@@ -3,155 +3,260 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fantech WG9S Control</title>
+    <title>FK9S — Precision Mouse Utility</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Alata&family=Instrument+Sans:wght@400;600&family=Source+Code+Pro:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="app-shell">
-      <header class="topbar">
+    <div class="kuro-shell">
+      <!-- Left Navigation Rail (220px) -->
+      <aside class="rail">
         <div class="brand">
-          <h1>Fantech WG9S</h1>
-          <span class="badge">PAW3311</span>
+          <h1 class="brand-name">FK9S</h1>
+          <span class="brand-tag">PAW3311</span>
         </div>
-        <div class="topbar-right">
-          <div class="status-pill" title="Mouse connection & battery">
-            <span id="device-dot" class="dot"></span>
-            <span id="device-status">Scanning...</span>
-            <span>·</span>
-            <span id="battery-status">-</span>
+
+        <div class="device-card">
+          <div class="device-row">
+            <span class="status-indicator">
+              <span id="device-dot" class="dot"></span>
+              <span id="device-status">Scanning...</span>
+            </span>
+            <button id="btn-scan" class="btn-ghost" style="padding: 3px 8px; font-size: 11px;">Sync</button>
           </div>
-          <label class="toggle-pill">
-            <input type="checkbox" id="chk-remap-enabled" checked />
+          <div class="device-row">
+            <span id="battery-status" class="battery-readout">-</span>
+            <span id="battery-mv" class="battery-mv">- mV</span>
+          </div>
+        </div>
+
+        <div class="rail-section grow">
+          <div class="device-row">
+            <span class="section-label">Presets</span>
+            <button id="btn-del-profile" class="btn-danger-ghost" style="padding: 2px 7px; font-size: 11px;">Delete</button>
+          </div>
+          <div id="profile-list" class="preset-list"></div>
+          <div class="preset-add">
+            <input id="new-profile-name" type="text" placeholder="New preset..." style="padding: 5px 8px; font-size: 12px;" />
+            <button id="btn-add-profile" class="btn-primary" style="padding: 5px 10px;">+</button>
+          </div>
+        </div>
+
+        <div class="rail-footer">
+          <label class="toggle-row">
             <span>Side Remap</span>
+            <input type="checkbox" id="chk-remap-enabled" class="kuro-switch" checked />
           </label>
-          <label class="toggle-pill">
-            <input type="checkbox" id="chk-auto-switch" checked />
+          <label class="toggle-row">
             <span>Auto-Switch</span>
+            <input type="checkbox" id="chk-auto-switch" class="kuro-switch" checked />
           </label>
-          <button id="btn-scan" class="btn-ghost">Refresh</button>
         </div>
-      </header>
+      </aside>
 
-      <section class="card">
-        <div class="card-head">
-          <h2 class="card-title">Presets (Instant Apply)</h2>
-          <div class="row">
-            <input id="new-profile-name" type="text" placeholder="New preset name..." style="width: 170px;" />
-            <button id="btn-add-profile" class="btn-ghost">+ Add Preset</button>
-            <button id="btn-del-profile" class="btn-danger">Delete</button>
+      <!-- Main Workspace -->
+      <main class="workspace">
+        <header class="workspace-header">
+          <h2 id="active-preset-title" class="workspace-title">Default</h2>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span id="hook-status" class="sync-pill">Hook: checking</span>
+            <span id="sync-status" class="sync-pill">Ready</span>
+          </div>
+        </header>
+
+        <div class="workspace-grid">
+          <!-- Center Hardware Stage -->
+          <section class="card stage-card">
+            <div class="telemetry-strip">
+              <div class="telemetry-box">
+                <span class="section-label">Active DPI</span>
+                <span id="tel-dpi" class="telemetry-val accent">1200</span>
+              </div>
+              <div class="telemetry-box">
+                <span class="section-label">Polling</span>
+                <span id="tel-hz" class="telemetry-val">1000 Hz</span>
+              </div>
+              <div class="telemetry-box">
+                <span class="section-label">Debounce</span>
+                <span id="tel-db" class="telemetry-val">12 ms</span>
+              </div>
+            </div>
+
+            <div class="mouse-stage">
+              <svg class="mouse-svg" viewBox="0 0 220 310" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="FK9S Hardware Diagram">
+                <!-- Body outline -->
+                <path
+                  d="M110 18 C154 18 176 48 178 108 L180 205 C180 264 150 294 110 294 C70 294 40 264 40 205 L42 108 C44 48 66 18 110 18 Z"
+                  fill="#1B1B1E"
+                  stroke="#303033"
+                  stroke-width="2"
+                />
+                <!-- Left & Right click split -->
+                <path d="M110 18 L110 116" stroke="#303033" stroke-width="1.5" />
+                <path d="M42 116 Q110 124 178 116" stroke="#303033" stroke-width="1.5" />
+                <!-- Scroll Wheel -->
+                <rect x="103" y="54" width="14" height="34" rx="7" fill="#2A2A2D" stroke="#78767A" stroke-width="1.2" />
+                <!-- DPI Button -->
+                <rect x="105" y="96" width="10" height="12" rx="3" fill="#2A2A2D" stroke="#DC2626" stroke-width="1.2" />
+                <!-- Side Button Forward (Mouse5) -->
+                <rect
+                  id="svg-btn-forward"
+                  class="hw-btn"
+                  x="33"
+                  y="108"
+                  width="9"
+                  height="34"
+                  rx="4"
+                  fill="#2A2A2D"
+                  stroke="#78767A"
+                  stroke-width="1.5"
+                />
+                <!-- Side Button Back (Mouse4) -->
+                <rect
+                  id="svg-btn-back"
+                  class="hw-btn"
+                  x="33"
+                  y="150"
+                  width="9"
+                  height="34"
+                  rx="4"
+                  fill="#2A2A2D"
+                  stroke="#78767A"
+                  stroke-width="1.5"
+                />
+                <!-- Minimalist FK9S tail mark -->
+                <path d="M100 242 L110 256 L120 242" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+
+              <div class="callout-row">
+                <button type="button" id="chip-back" class="callout-chip">M4: Default</button>
+                <button type="button" id="chip-forward" class="callout-chip">M5: Default</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Linked Apps (.exe, auto-switches to this preset)</span>
+              <input id="linked-apps" type="text" placeholder="e.g. VALORANT-Win64-Shipping.exe, notepad.exe" />
+            </div>
+            <div class="device-row" style="font-size: 12px; color: var(--on-surface-variant);">
+              <span>Foreground Window</span>
+              <code id="fg-app" class="mono">-</code>
+            </div>
+          </section>
+
+          <!-- Right Quick-Settings Panel -->
+          <div class="settings-stack">
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">Sensor &amp; DPI</h3>
+                <span class="mono" style="font-size: 11px; color: var(--on-surface-variant);">50 – 12,000 DPI</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="field span-2">
+                  <span class="field-label">Polling Rate</span>
+                  <div class="segmented" id="seg-report-rate">
+                    <button type="button" class="seg-btn" data-rate="Hz125">125 Hz</button>
+                    <button type="button" class="seg-btn" data-rate="Hz250">250 Hz</button>
+                    <button type="button" class="seg-btn" data-rate="Hz500">500 Hz</button>
+                    <button type="button" class="seg-btn" data-rate="Hz1000">1000 Hz</button>
+                  </div>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">Sensor Mode</span>
+                  <select id="sel-sensor-mode">
+                    <option value="LowPower">Low Power</option>
+                    <option value="HighPerformance">High Performance</option>
+                    <option value="Corded">Corded</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Debounce: <span id="lbl-debounce" class="mono">12</span> ms</span>
+                  <input id="rng-debounce" type="range" min="0" max="20" value="12" />
+                </label>
+              </div>
+
+              <div class="dpi-grid" id="dpi-stages"></div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--outline-variant);">
+                <label class="toggle-row">
+                  <span>Angle Snapping</span>
+                  <input type="checkbox" id="chk-angle-snap" class="kuro-switch" />
+                </label>
+                <label class="toggle-row">
+                  <span>Ripple Control</span>
+                  <input type="checkbox" id="chk-ripple" class="kuro-switch" />
+                </label>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">Side Button Bindings</h3>
+                <span class="mono" style="font-size: 11px; color: var(--on-surface-variant);">Tray left-click cycles presets</span>
+              </div>
+
+              <div class="form-grid">
+                <label class="field">
+                  <span class="field-label">Mouse4 (Back)</span>
+                  <select id="sel-remap-back">
+                    <option value="Default">Default (Mouse4)</option>
+                    <option value="Disabled">Disabled</option>
+                    <option value="0x20">Space (0x20)</option>
+                    <option value="0x0D">Enter (0x0D)</option>
+                    <option value="0x10">Shift (0x10)</option>
+                    <option value="0x11">Ctrl (0x11)</option>
+                    <option value="0x12">Alt (0x12)</option>
+                    <option value="0x45">E (0x45)</option>
+                    <option value="0x46">F (0x46)</option>
+                    <option value="0x51">Q (0x51)</option>
+                    <option value="0x52">R (0x52)</option>
+                    <option value="0x43">C (0x43)</option>
+                    <option value="0x56">V (0x56)</option>
+                    <option value="Custom">Custom VK Hex</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Mouse4 Custom VK</span>
+                  <input id="vk-remap-back" type="text" class="mono" value="0x20" placeholder="0x20" disabled />
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Mouse5 (Forward)</span>
+                  <select id="sel-remap-forward">
+                    <option value="Default">Default (Mouse5)</option>
+                    <option value="Disabled">Disabled</option>
+                    <option value="0x20">Space (0x20)</option>
+                    <option value="0x0D">Enter (0x0D)</option>
+                    <option value="0x10">Shift (0x10)</option>
+                    <option value="0x11">Ctrl (0x11)</option>
+                    <option value="0x12">Alt (0x12)</option>
+                    <option value="0x45">E (0x45)</option>
+                    <option value="0x46">F (0x46)</option>
+                    <option value="0x51">Q (0x51)</option>
+                    <option value="0x52">R (0x52)</option>
+                    <option value="0x43">C (0x43)</option>
+                    <option value="0x56">V (0x56)</option>
+                    <option value="Custom">Custom VK Hex</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Mouse5 Custom VK</span>
+                  <input id="vk-remap-forward" type="text" class="mono" value="0x45" placeholder="0x45" disabled />
+                </label>
+              </div>
+            </section>
           </div>
         </div>
-        <div id="profile-list" class="preset-list"></div>
-        <div class="preset-meta">
-          <label class="field grow">
-            <span class="field-label">Linked Apps (.exe, auto-switches to this preset)</span>
-            <input id="linked-apps" type="text" placeholder="e.g. VALORANT-Win64-Shipping.exe, notepad.exe" />
-          </label>
-          <div class="field">
-            <span class="field-label">Active Window</span>
-            <code id="fg-app" style="font-size: 12px; padding: 7px 0;">-</code>
-          </div>
-        </div>
-      </section>
-
-      <div class="grid-2">
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Sensor &amp; DPI</h2>
-            <span id="sync-status" class="field-label">Ready</span>
-          </div>
-          <div class="form-grid">
-            <label class="field">
-              <span class="field-label">Polling Rate</span>
-              <select id="sel-report-rate">
-                <option value="Hz125">125 Hz</option>
-                <option value="Hz250">250 Hz</option>
-                <option value="Hz500">500 Hz</option>
-                <option value="Hz1000">1000 Hz</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label">Sensor Mode</span>
-              <select id="sel-sensor-mode">
-                <option value="LowPower">Low Power</option>
-                <option value="HighPerformance">High Performance</option>
-                <option value="Corded">Corded</option>
-              </select>
-            </label>
-            <label class="field" style="grid-column: span 2;">
-              <span class="field-label">Debounce Time: <strong id="lbl-debounce">12</strong> ms</span>
-              <input id="rng-debounce" type="range" min="0" max="20" value="12" />
-            </label>
-          </div>
-
-          <div class="dpi-grid" id="dpi-stages"></div>
-
-          <div class="checks">
-            <label><input type="checkbox" id="chk-angle-snap" /> Angle Snapping</label>
-            <label><input type="checkbox" id="chk-ripple" /> Ripple Control</label>
-          </div>
-        </section>
-
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Side Buttons</h2>
-            <span id="hook-status" class="field-label">Checking hook...</span>
-          </div>
-          <div class="form-grid">
-            <label class="field">
-              <span class="field-label">Mouse4 (Back)</span>
-              <select id="sel-remap-back">
-                <option value="Default">Default (Mouse4)</option>
-                <option value="Disabled">Disabled</option>
-                <option value="0x20">Space (0x20)</option>
-                <option value="0x0D">Enter (0x0D)</option>
-                <option value="0x10">Shift (0x10)</option>
-                <option value="0x11">Ctrl (0x11)</option>
-                <option value="0x12">Alt (0x12)</option>
-                <option value="0x45">E (0x45)</option>
-                <option value="0x46">F (0x46)</option>
-                <option value="0x51">Q (0x51)</option>
-                <option value="0x52">R (0x52)</option>
-                <option value="0x43">C (0x43)</option>
-                <option value="0x56">V (0x56)</option>
-                <option value="Custom">Custom VK Hex</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label">Mouse4 Custom VK</span>
-              <input id="vk-remap-back" type="text" value="0x20" placeholder="0x20" disabled />
-            </label>
-            <label class="field">
-              <span class="field-label">Mouse5 (Forward)</span>
-              <select id="sel-remap-forward">
-                <option value="Default">Default (Mouse5)</option>
-                <option value="Disabled">Disabled</option>
-                <option value="0x20">Space (0x20)</option>
-                <option value="0x0D">Enter (0x0D)</option>
-                <option value="0x10">Shift (0x10)</option>
-                <option value="0x11">Ctrl (0x11)</option>
-                <option value="0x12">Alt (0x12)</option>
-                <option value="0x45">E (0x45)</option>
-                <option value="0x46">F (0x46)</option>
-                <option value="0x51">Q (0x51)</option>
-                <option value="0x52">R (0x52)</option>
-                <option value="0x43">C (0x43)</option>
-                <option value="0x56">V (0x56)</option>
-                <option value="Custom">Custom VK Hex</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label">Mouse5 Custom VK</span>
-              <input id="vk-remap-forward" type="text" value="0x45" placeholder="0x45" disabled />
-            </label>
-          </div>
-          <div class="hint-box">
-            All changes auto-save and apply immediately to the active preset.<br />
-            Tip: Left-click the tray icon in the taskbar to cycle presets anytime.
-          </div>
-        </section>
-      </div>
-    </main>
+      </main>
+    </div>
     <script src="main.js"></script>
   </body>
 </html>
