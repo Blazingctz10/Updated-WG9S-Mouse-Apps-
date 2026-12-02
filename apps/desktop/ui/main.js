@@ -88,7 +88,7 @@ function readRemapControl(selId, vkId) {
 
 function renderActiveProfile(p) {
   currentProfile = p;
-  el("active-preset-title").textContent = p.name;
+  el("active-preset-title").value = p.name;
   el("btn-del-profile").disabled = p.id === "default";
   el("linked-apps").value = (p.linked_apps || []).join(", ");
 
@@ -135,6 +135,8 @@ function renderActiveProfile(p) {
 function collectProfileEdits() {
   if (!currentProfile) return null;
   const p = structuredClone(currentProfile);
+  const editedName = el("active-preset-title").value.trim();
+  if (editedName) p.name = editedName;
   p.linked_apps = el("linked-apps")
     .value.split(",")
     .map((s) => s.trim())
@@ -176,6 +178,7 @@ async function applyCurrentPresetNow() {
   try {
     currentProfile = await invoke("upsert_profile", { profile: updated });
     setSyncStatus(`Synced: ${currentProfile.name}`);
+    await refreshProfileListOnly();
   } catch (err) {
     setSyncStatus(`Error: ${err}`);
   }
@@ -189,19 +192,21 @@ function scheduleAutoApply(delayMs = 220) {
   autoSaveTimer = setTimeout(applyCurrentPresetNow, delayMs);
 }
 
-async function refreshProfiles() {
-  if (!invoke) return;
-  const [profiles, active] = await Promise.all([
-    invoke("get_profiles"),
-    invoke("get_active_profile"),
-  ]);
-
+function renderProfileList(profiles, activeId) {
   const listEl = el("profile-list");
   listEl.innerHTML = "";
   for (const p of profiles) {
+    const dpi = p.mouse.dpi_stages[p.mouse.active_dpi_index]?.x_dpi ?? 800;
+    const hz = RATE_LABELS[p.mouse.report_rate] || p.mouse.report_rate;
     const btn = document.createElement("button");
-    btn.className = "preset-item" + (p.id === active.id ? " active" : "");
-    btn.innerHTML = `<span>${p.name}</span><span class="preset-dot"></span>`;
+    btn.className = "preset-item" + (p.id === activeId ? " active" : "");
+    btn.innerHTML = `
+      <div class="preset-meta-col">
+        <span>${p.name}</span>
+        <span class="preset-sub">${dpi} DPI · ${hz} · ${p.mouse.debounce_ms}ms</span>
+      </div>
+      <span class="preset-dot"></span>
+    `;
     btn.onclick = async () => {
       clearTimeout(autoSaveTimer);
       setSyncStatus(`Switching: ${p.name}`);
@@ -212,6 +217,21 @@ async function refreshProfiles() {
     };
     listEl.appendChild(btn);
   }
+}
+
+async function refreshProfileListOnly() {
+  if (!invoke || !currentProfile) return;
+  const profiles = await invoke("get_profiles");
+  renderProfileList(profiles, currentProfile.id);
+}
+
+async function refreshProfiles() {
+  if (!invoke) return;
+  const [profiles, active] = await Promise.all([
+    invoke("get_profiles"),
+    invoke("get_active_profile"),
+  ]);
+  renderProfileList(profiles, active.id);
   renderActiveProfile(active);
 }
 
@@ -311,6 +331,8 @@ document.querySelectorAll("#seg-report-rate .seg-btn").forEach((btn) => {
   };
 });
 
+el("active-preset-title").oninput = () => scheduleAutoApply(350);
+el("active-preset-title").onchange = applyCurrentPresetNow;
 el("linked-apps").oninput = () => scheduleAutoApply(350);
 el("linked-apps").onchange = applyCurrentPresetNow;
 el("sel-sensor-mode").onchange = applyCurrentPresetNow;

@@ -89,6 +89,7 @@ async fn switch_profile(
     let mut mgr = state.profiles.write().await;
     let switched = mgr.switch_to(&profile_id).cloned().map_err(|e| e.to_string())?;
     sync_remap_from_profile(&state.remap_state, &switched);
+    let _ = mgr.save_to_disk();
     spawn_hardware_sync(switched.mouse.clone());
     update_tray_tooltip(&app, &switched);
     Ok(switched)

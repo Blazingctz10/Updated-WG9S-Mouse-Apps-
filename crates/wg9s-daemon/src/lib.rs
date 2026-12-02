@@ -111,9 +111,23 @@ impl ProfileManager {
             return Ok(());
         }
         let raw = std::fs::read_to_string(path)?;
-        let loaded: Vec<Profile> = serde_json::from_str(&raw)?;
-        for p in loaded {
-            self.profiles.insert(p.id.clone(), p);
+        #[derive(serde::Deserialize)]
+        struct StoredState {
+            active_profile_id: String,
+            profiles: Vec<Profile>,
+        }
+        if let Ok(state) = serde_json::from_str::<StoredState>(&raw) {
+            for p in state.profiles {
+                self.profiles.insert(p.id.clone(), p);
+            }
+            if self.profiles.contains_key(&state.active_profile_id) {
+                self.active_profile_id = state.active_profile_id;
+            }
+        } else {
+            let loaded: Vec<Profile> = serde_json::from_str(&raw)?;
+            for p in loaded {
+                self.profiles.insert(p.id.clone(), p);
+            }
         }
         if !self.profiles.contains_key(&self.active_profile_id) {
             self.active_profile_id = "default".to_string();
@@ -128,8 +142,16 @@ impl ProfileManager {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let list: Vec<&Profile> = self.profiles.values().collect();
-        let json = serde_json::to_string_pretty(&list)?;
+        #[derive(serde::Serialize)]
+        struct StoredState<'a> {
+            active_profile_id: &'a str,
+            profiles: Vec<&'a Profile>,
+        }
+        let state = StoredState {
+            active_profile_id: &self.active_profile_id,
+            profiles: self.profiles.values().collect(),
+        };
+        let json = serde_json::to_string_pretty(&state)?;
         std::fs::write(path, json)?;
         Ok(())
     }

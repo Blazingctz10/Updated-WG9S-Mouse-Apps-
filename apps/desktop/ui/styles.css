@@ -192,6 +192,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   width: 100%;
   text-align: left;
   background: transparent;
@@ -204,6 +205,46 @@ body {
   font-weight: 600;
   cursor: pointer;
   transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+}
+
+.preset-meta-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.preset-sub {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  opacity: 0.8;
+}
+
+.workspace-title-input {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--radius-default) !important;
+  padding: 4px 8px !important;
+  margin-left: -8px;
+  font-family: var(--font-display) !important;
+  font-size: 20px !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.25px;
+  color: var(--on-surface) !important;
+  width: auto !important;
+  min-width: 180px;
+}
+
+.workspace-title-input:hover {
+  border-color: var(--outline-variant) !important;
+}
+
+.workspace-title-input:focus {
+  background: var(--surface) !important;
+  border-color: var(--accent) !important;
 }
 
 .preset-item:hover {
