@@ -64,7 +64,7 @@ fn update_tray_tooltip(app: &tauri::AppHandle, p: &Profile) {
             .get(p.mouse.active_dpi_index as usize)
             .map(|s| s.x_dpi)
             .unwrap_or(800);
-        let _ = tray.set_tooltip(Some(&format!("FK9S: {} ({} DPI)", p.name, active_dpi)));
+        let _ = tray.set_tooltip(Some(&format!("FK9S Fantech: {} ({} DPI)", p.name, active_dpi)));
     }
 }
 
@@ -224,7 +224,7 @@ fn main() {
             let mut tray_builder = TrayIconBuilder::with_id("wg9s-tray")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
-                .tooltip("FK9S (Left-click: switch preset)")
+                .tooltip("FK9S Fantech (Left-click: switch preset)")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(win) = app.get_webview_window("main") {

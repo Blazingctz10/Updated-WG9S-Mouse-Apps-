@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "FK9S",
+  "productName": "FK9S Fantech",
   "version": "0.1.0",
   "identifier": "com.fk9s.control",
   "build": {
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "FK9S — Precision Mouse Utility",
+        "title": "FK9S Fantech — Precision Mouse Utility",
         "width": 1160,
         "height": 700,
         "minWidth": 960,

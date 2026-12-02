@@ -1,4 +1,4 @@
-# Fantech Kanata S Wireless (WG9S) — Rust Controller
+# FK9S Fantech — Precision Mouse Utility
 
 A lightweight, low-latency Rust + Tauri v2 controller for the **Fantech Kanata S Wireless (WG9S)** gaming mouse (`VID 0x3554`, Wired `PID 0xF500`, 2.4GHz Wireless Dongle `PID 0xF501`, PixArt `PAW3311`).
 
