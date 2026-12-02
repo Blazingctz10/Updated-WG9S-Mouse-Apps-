@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton as TrayMouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, State, WindowEvent};
 use tokio::sync::RwLock;
@@ -68,6 +68,44 @@ fn update_tray_tooltip(app: &tauri::AppHandle, p: &Profile) {
     }
 }
 
+fn build_tray_menu(
+    app: &tauri::AppHandle,
+    profiles: &[Profile],
+    active_id: &str,
+) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::new(app)?;
+    for p in profiles {
+        let label = if p.id == active_id {
+            format!("✓ {}", p.name)
+        } else {
+            format!("   {}", p.name)
+        };
+        let item = MenuItem::with_id(app, format!("profile:{}", p.id), label, true, None::<&str>)?;
+        menu.append(&item)?;
+    }
+    let sep = PredefinedMenuItem::separator(app)?;
+    let show_item = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    menu.append(&sep)?;
+    menu.append(&show_item)?;
+    menu.append(&quit_item)?;
+    Ok(menu)
+}
+
+async fn refresh_tray_menu(app: &tauri::AppHandle, profiles_lock: &SharedProfileManager) {
+    let (list, active_id) = {
+        let mgr = profiles_lock.read().await;
+        let list: Vec<Profile> = mgr.list_profiles().into_iter().cloned().collect();
+        let active_id = mgr.active_profile_id().to_string();
+        (list, active_id)
+    };
+    if let Some(tray) = app.tray_by_id("wg9s-tray") {
+        if let Ok(menu) = build_tray_menu(app, &list, &active_id) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
+}
+
 #[tauri::command]
 async fn get_profiles(state: State<'_, AppState>) -> Result<Vec<Profile>, String> {
     let mgr = state.profiles.read().await;
@@ -95,6 +133,12 @@ async fn switch_profile(
     let _ = mgr.save_to_disk();
     spawn_hardware_sync(switched.mouse.clone());
     update_tray_tooltip(&app, &switched);
+    let list: Vec<Profile> = mgr.list_profiles().into_iter().cloned().collect();
+    if let Some(tray) = app.tray_by_id("wg9s-tray") {
+        if let Ok(menu) = build_tray_menu(&app, &list, &switched.id) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
     Ok(switched)
 }
 
@@ -115,6 +159,12 @@ async fn upsert_profile(
     mgr.save_to_disk().map_err(|e| e.to_string())?;
     spawn_hardware_sync(active.mouse.clone());
     update_tray_tooltip(&app, &active);
+    let list: Vec<Profile> = mgr.list_profiles().into_iter().cloned().collect();
+    if let Some(tray) = app.tray_by_id("wg9s-tray") {
+        if let Ok(menu) = build_tray_menu(&app, &list, &active.id) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
     Ok(profile)
 }
 
@@ -134,6 +184,12 @@ async fn delete_profile(
     mgr.save_to_disk().map_err(|e| e.to_string())?;
     spawn_hardware_sync(active.mouse.clone());
     update_tray_tooltip(&app, &active);
+    let list: Vec<Profile> = mgr.list_profiles().into_iter().cloned().collect();
+    if let Some(tray) = app.tray_by_id("wg9s-tray") {
+        if let Ok(menu) = build_tray_menu(&app, &list, &active.id) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
     Ok(())
 }
 
@@ -210,6 +266,8 @@ fn main() {
                 Err(e) => (None, Some(e.to_string())),
             };
 
+            let init_list: Vec<Profile> = mgr.list_profiles().into_iter().cloned().collect();
+            let init_active_id = mgr.active_profile_id().to_string();
             let initial_auto_switch = mgr.active_profile().auto_switch_enabled;
             let profiles = Arc::new(RwLock::new(mgr));
             let auto_switch_enabled = Arc::new(AtomicBool::new(initial_auto_switch));
@@ -222,27 +280,53 @@ fn main() {
                 _mouse_hook: mouse_hook,
             });
 
-            // System tray icon: Left-Click cycles active profile; Right-Click opens menu
-            let show_item = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            // System tray icon: Left-Click cycles active profile; Right-Click lists profiles + Show/Quit
+            let tray_menu = build_tray_menu(app.handle(), &init_list, &init_active_id)?;
             let tray_profiles = profiles.clone();
             let tray_remap = remap_state.clone();
+            let tray_auto = auto_switch_enabled.clone();
+            let menu_profiles = profiles.clone();
+            let menu_remap = remap_state.clone();
+            let menu_auto = auto_switch_enabled.clone();
+
             let mut tray_builder = TrayIconBuilder::with_id("wg9s-tray")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .tooltip("FK9S Fantech (Left-click: switch preset)")
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => {
+                .on_menu_event(move |app, event| {
+                    let id = event.id.as_ref();
+                    if id == "show" {
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.show();
                             let _ = win.set_focus();
                         }
-                    }
-                    "quit" => {
+                    } else if id == "quit" {
                         app.exit(0);
+                    } else if let Some(target_id) = id.strip_prefix("profile:") {
+                        let target_id = target_id.to_string();
+                        let app_handle = app.clone();
+                        let profiles_ref = menu_profiles.clone();
+                        let remap_ref = menu_remap.clone();
+                        let auto_ref = menu_auto.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let switched = {
+                                let mut mgr = profiles_ref.write().await;
+                                let res = mgr.switch_to(&target_id).ok().cloned();
+                                if res.is_some() {
+                                    let _ = mgr.save_to_disk();
+                                }
+                                res
+                            };
+                            if let Some(p) = switched {
+                                auto_ref.store(p.auto_switch_enabled, Ordering::Relaxed);
+                                sync_remap_from_profile(&remap_ref, &p);
+                                spawn_hardware_sync(p.mouse.clone());
+                                update_tray_tooltip(&app_handle, &p);
+                                refresh_tray_menu(&app_handle, &profiles_ref).await;
+                                let _ = app_handle.emit("profile-switched", p);
+                            }
+                        });
                     }
-                    _ => {}
                 })
                 .on_tray_icon_event(move |tray, event| {
                     if let TrayIconEvent::Click {
@@ -254,6 +338,7 @@ fn main() {
                         let app_handle = tray.app_handle().clone();
                         let profiles_ref = tray_profiles.clone();
                         let remap_ref = tray_remap.clone();
+                        let auto_ref = tray_auto.clone();
                         tauri::async_runtime::spawn(async move {
                             let switched = {
                                 let mut mgr = profiles_ref.write().await;
@@ -265,13 +350,19 @@ fn main() {
                                     let cur = mgr.active_profile_id().to_string();
                                     let pos = ids.iter().position(|id| id == &cur).unwrap_or(0);
                                     let next_id = &ids[(pos + 1) % ids.len()];
-                                    mgr.switch_to(next_id).ok().cloned()
+                                    let res = mgr.switch_to(next_id).ok().cloned();
+                                    if res.is_some() {
+                                        let _ = mgr.save_to_disk();
+                                    }
+                                    res
                                 }
                             };
                             if let Some(p) = switched {
+                                auto_ref.store(p.auto_switch_enabled, Ordering::Relaxed);
                                 sync_remap_from_profile(&remap_ref, &p);
                                 spawn_hardware_sync(p.mouse.clone());
                                 update_tray_tooltip(&app_handle, &p);
+                                refresh_tray_menu(&app_handle, &profiles_ref).await;
                                 let _ = app_handle.emit("profile-switched", p);
                             }
                         });
