@@ -62,12 +62,30 @@
       <!-- Main Workspace -->
       <main class="workspace">
         <header class="workspace-header">
-          <input id="active-preset-title" class="workspace-title-input" type="text" value="Default" title="Rename active profile" />
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <input id="active-preset-title" class="workspace-title-input" type="text" value="Default" title="Profile name" />
+            <button id="btn-rename-profile" type="button" class="btn-ghost" title="Rename profile">Rename</button>
+          </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span id="hook-status" class="sync-pill">Hook: checking</span>
-            <span id="sync-status" class="sync-pill">Ready</span>
+            <span id="sync-status" class="sync-pill">Saved</span>
+            <button id="btn-discard-profile" type="button" class="btn-ghost" disabled>Discard</button>
+            <button id="btn-save-profile" type="button" class="btn-primary" disabled>Save &amp; Apply</button>
           </div>
         </header>
+
+        <div id="confirm-bar" class="confirm-bar hidden">
+          <span id="confirm-text">Confirm action?</span>
+          <div style="display: flex; gap: 8px;">
+            <button id="btn-confirm-yes" type="button" class="btn-primary">Confirm</button>
+            <button id="btn-confirm-alt" type="button" class="btn-ghost hidden">Discard</button>
+            <button id="btn-confirm-no" type="button" class="btn-ghost">Cancel</button>
+          </div>
+        </div>
+
+        <div id="save-banner" class="confirm-bar success hidden">
+          <span id="save-banner-text">Changes saved and applied.</span>
+        </div>
 
         <div class="workspace-grid">
           <!-- Center Hardware Stage -->

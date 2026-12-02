@@ -714,3 +714,30 @@ input[type="range"]::-webkit-slider-thumb:hover {
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+.btn-primary:disabled,
+.btn-ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface-low);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+.confirm-bar.success {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.hidden {
+  display: none !important;
+}

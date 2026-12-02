@@ -2,8 +2,9 @@ const invoke = window.__TAURI__?.core?.invoke;
 const listen = window.__TAURI__?.event?.listen;
 
 let currentProfile = null;
-let autoSaveTimer = null;
 let selectedRate = "Hz1000";
+let isDirty = false;
+let bannerTimer = null;
 
 const el = (id) => document.getElementById(id);
 
@@ -16,6 +17,58 @@ const RATE_LABELS = {
 
 function setSyncStatus(text) {
   el("sync-status").textContent = text;
+}
+
+function showSaveBanner(text) {
+  clearTimeout(bannerTimer);
+  const banner = el("save-banner");
+  el("save-banner-text").textContent = text;
+  banner.classList.remove("hidden");
+  bannerTimer = setTimeout(() => banner.classList.add("hidden"), 3000);
+}
+
+function setDirty(dirty) {
+  isDirty = dirty;
+  el("btn-save-profile").disabled = !dirty;
+  el("btn-discard-profile").disabled = !dirty;
+  if (dirty) {
+    setSyncStatus("Unsaved changes");
+  } else if (currentProfile) {
+    setSyncStatus(`Synced: ${currentProfile.name}`);
+  }
+}
+
+function showConfirm({ text, yesLabel, altLabel, onYes, onAlt }) {
+  const bar = el("confirm-bar");
+  const yesBtn = el("btn-confirm-yes");
+  const altBtn = el("btn-confirm-alt");
+  const noBtn = el("btn-confirm-no");
+
+  el("confirm-text").textContent = text;
+  yesBtn.textContent = yesLabel || "Confirm";
+  if (altLabel && onAlt) {
+    altBtn.textContent = altLabel;
+    altBtn.classList.remove("hidden");
+  } else {
+    altBtn.classList.add("hidden");
+  }
+
+  bar.classList.remove("hidden");
+  const close = () => bar.classList.add("hidden");
+
+  yesBtn.onclick = async () => {
+    close();
+    await onYes();
+  };
+  altBtn.onclick = async () => {
+    close();
+    if (onAlt) await onAlt();
+  };
+  noBtn.onclick = close;
+}
+
+function hideConfirm() {
+  el("confirm-bar").classList.add("hidden");
 }
 
 function actionLabel(selId, vkId) {
@@ -89,6 +142,7 @@ function readRemapControl(selId, vkId) {
 
 function renderActiveProfile(p) {
   currentProfile = p;
+  hideConfirm();
   el("active-preset-title").value = p.name;
   el("btn-del-profile").disabled = p.id === "default";
   el("linked-apps").value = (p.linked_apps || []).join(", ");
@@ -126,14 +180,14 @@ function renderActiveProfile(p) {
     radio.onchange = () => {
       document.querySelectorAll(".dpi-card").forEach((c) => c.classList.remove("active"));
       card.classList.add("active");
-      applyCurrentPresetNow();
+      markEdited();
     };
-    num.oninput = () => scheduleAutoApply(300);
-    num.onchange = () => applyCurrentPresetNow();
+    num.oninput = markEdited;
     dpiBox.appendChild(card);
   });
 
   updateTelemetryAndCallouts(p);
+  setDirty(false);
 }
 
 function collectProfileEdits() {
@@ -175,28 +229,35 @@ function collectProfileEdits() {
   return p;
 }
 
-async function applyCurrentPresetNow() {
-  clearTimeout(autoSaveTimer);
-  if (!invoke || !currentProfile) return;
+function markEdited() {
+  const draft = collectProfileEdits();
+  if (draft) updateTelemetryAndCallouts(draft);
+  setDirty(true);
+}
+
+async function saveCurrentProfile() {
+  if (!invoke || !currentProfile) return false;
   const updated = collectProfileEdits();
-  if (!updated) return;
-  updateTelemetryAndCallouts(updated);
-  setSyncStatus(`Applying: ${updated.name}`);
+  if (!updated) return false;
+  setSyncStatus(`Saving: ${updated.name}...`);
   try {
     currentProfile = await invoke("upsert_profile", { profile: updated });
-    setSyncStatus(`Synced: ${currentProfile.name}`);
+    setDirty(false);
     await refreshProfileListOnly();
+    showSaveBanner(`Saved & applied "${currentProfile.name}" to profile, hook, and mouse.`);
+    return true;
   } catch (err) {
     setSyncStatus(`Error: ${err}`);
+    return false;
   }
 }
 
-function scheduleAutoApply(delayMs = 220) {
-  clearTimeout(autoSaveTimer);
-  if (currentProfile) {
-    setSyncStatus(`Saving: ${currentProfile.name}`);
-  }
-  autoSaveTimer = setTimeout(applyCurrentPresetNow, delayMs);
+async function switchToProfile(profileId) {
+  if (!invoke) return;
+  const switched = await invoke("switch_profile", { profileId });
+  renderActiveProfile(switched);
+  await refreshProfiles();
+  showSaveBanner(`Switched to "${switched.name}" and applied all settings.`);
 }
 
 function renderProfileList(profiles, activeId) {
@@ -214,13 +275,23 @@ function renderProfileList(profiles, activeId) {
       </div>
       <span class="preset-dot"></span>
     `;
-    btn.onclick = async () => {
-      clearTimeout(autoSaveTimer);
-      setSyncStatus(`Switching: ${p.name}`);
-      const switched = await invoke("switch_profile", { profileId: p.id });
-      renderActiveProfile(switched);
-      setSyncStatus(`Synced: ${switched.name}`);
-      await refreshProfiles();
+    btn.onclick = () => {
+      if (currentProfile && p.id === currentProfile.id) return;
+      if (isDirty) {
+        showConfirm({
+          text: `Save changes to "${currentProfile.name}" before switching to "${p.name}"?`,
+          yesLabel: "Save & Switch",
+          altLabel: "Discard & Switch",
+          onYes: async () => {
+            if (await saveCurrentProfile()) await switchToProfile(p.id);
+          },
+          onAlt: async () => {
+            await switchToProfile(p.id);
+          },
+        });
+      } else {
+        switchToProfile(p.id);
+      }
     };
     listEl.appendChild(btn);
   }
@@ -306,14 +377,32 @@ el("chip-forward").onclick = () => focusSideButton("forward");
 
 el("btn-scan").onclick = scanMouse;
 
-el("chk-auto-switch").onchange = applyCurrentPresetNow;
-el("chk-remap-enabled").onchange = applyCurrentPresetNow;
+el("btn-save-profile").onclick = saveCurrentProfile;
+el("btn-discard-profile").onclick = () => {
+  if (currentProfile) {
+    renderActiveProfile(currentProfile);
+    showSaveBanner(`Reverted unsaved changes in "${currentProfile.name}".`);
+  }
+};
+
+el("btn-rename-profile").onclick = () => {
+  const inp = el("active-preset-title");
+  inp.focus();
+  inp.select();
+};
+
+el("active-preset-title").onkeydown = (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    saveCurrentProfile();
+    e.target.blur();
+  }
+};
 
 el("btn-add-profile").onclick = async () => {
   if (!invoke || !currentProfile) return;
   const name = el("new-profile-name").value.trim();
   if (!name) return;
-  clearTimeout(autoSaveTimer);
   const p = structuredClone(currentProfile);
   p.id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36);
   p.name = name;
@@ -321,42 +410,48 @@ el("btn-add-profile").onclick = async () => {
   el("new-profile-name").value = "";
   await invoke("upsert_profile", { profile: p });
   await refreshProfiles();
-  setSyncStatus(`Synced: ${name}`);
+  showSaveBanner(`Created & activated "${name}".`);
 };
 
-el("btn-del-profile").onclick = async () => {
+el("btn-del-profile").onclick = () => {
   if (!invoke || !currentProfile || currentProfile.id === "default") return;
-  clearTimeout(autoSaveTimer);
-  try {
-    await invoke("delete_profile", { profileId: currentProfile.id });
-    await refreshProfiles();
-    setSyncStatus("Preset deleted");
-  } catch (err) {
-    setSyncStatus(`Error: ${err}`);
-  }
+  const targetId = currentProfile.id;
+  const targetName = currentProfile.name;
+  showConfirm({
+    text: `Delete profile "${targetName}"? This cannot be undone.`,
+    yesLabel: "Delete Profile",
+    onYes: async () => {
+      try {
+        await invoke("delete_profile", { profileId: targetId });
+        await refreshProfiles();
+        showSaveBanner(`Deleted profile "${targetName}".`);
+      } catch (err) {
+        setSyncStatus(`Error: ${err}`);
+      }
+    },
+  });
 };
 
 document.querySelectorAll("#seg-report-rate .seg-btn").forEach((btn) => {
   btn.onclick = () => {
     setRateSegmented(btn.dataset.rate);
-    applyCurrentPresetNow();
+    markEdited();
   };
 });
 
-el("active-preset-title").oninput = () => scheduleAutoApply(350);
-el("active-preset-title").onchange = applyCurrentPresetNow;
-el("linked-apps").oninput = () => scheduleAutoApply(350);
-el("linked-apps").onchange = applyCurrentPresetNow;
-el("sel-sensor-mode").onchange = applyCurrentPresetNow;
-el("chk-angle-snap").onchange = applyCurrentPresetNow;
-el("chk-ripple").onchange = applyCurrentPresetNow;
+el("active-preset-title").oninput = markEdited;
+el("linked-apps").oninput = markEdited;
+el("chk-auto-switch").onchange = markEdited;
+el("chk-remap-enabled").onchange = markEdited;
+el("sel-sensor-mode").onchange = markEdited;
+el("chk-angle-snap").onchange = markEdited;
+el("chk-ripple").onchange = markEdited;
 
 el("rng-debounce").oninput = (e) => {
   el("lbl-debounce").textContent = e.target.value;
   el("tel-db").textContent = `${e.target.value} ms`;
-  scheduleAutoApply(180);
+  markEdited();
 };
-el("rng-debounce").onchange = applyCurrentPresetNow;
 
 for (const [selId, vkId] of [
   ["sel-remap-middle", "vk-remap-middle"],
@@ -365,10 +460,9 @@ for (const [selId, vkId] of [
 ]) {
   el(selId).onchange = () => {
     el(vkId).disabled = el(selId).value !== "Custom";
-    applyCurrentPresetNow();
+    markEdited();
   };
-  el(vkId).oninput = () => scheduleAutoApply(300);
-  el(vkId).onchange = applyCurrentPresetNow;
+  el(vkId).oninput = markEdited;
 }
 
 if (listen) {
@@ -376,9 +470,7 @@ if (listen) {
     el("fg-app").textContent = ev.payload || "-";
   });
   listen("profile-switched", (ev) => {
-    clearTimeout(autoSaveTimer);
     renderActiveProfile(ev.payload);
-    setSyncStatus(`Synced: ${ev.payload.name}`);
     refreshProfiles();
   });
 }
