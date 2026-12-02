@@ -328,7 +328,7 @@ body {
   align-items: start;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 860px) {
   .workspace-grid {
     grid-template-columns: 1fr;
   }

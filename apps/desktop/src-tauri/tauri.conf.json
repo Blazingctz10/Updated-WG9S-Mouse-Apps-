@@ -12,10 +12,10 @@
       {
         "label": "main",
         "title": "FK9S Fantech — Precision Mouse Utility",
-        "width": 1160,
-        "height": 700,
-        "minWidth": 960,
-        "minHeight": 620,
+        "width": 920,
+        "height": 580,
+        "minWidth": 780,
+        "minHeight": 500,
         "resizable": true
       },
       {
