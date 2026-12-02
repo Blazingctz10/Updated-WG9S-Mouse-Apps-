@@ -48,10 +48,13 @@ async function refreshTray() {
     const bat = await invoke("read_battery");
     const batEl = el("tray-bat");
     batEl.textContent = `${bat.level_percent}%${bat.is_charging ? " CHG" : ""}`;
+    batEl.classList.remove("offline");
     batEl.classList.toggle("low", bat.level_percent <= 20);
   } catch {
-    el("tray-bat").textContent = "Offline";
-    el("tray-bat").classList.remove("low");
+    const batEl = el("tray-bat");
+    batEl.textContent = "Offline";
+    batEl.classList.remove("low");
+    batEl.classList.add("offline");
   }
 }
 
