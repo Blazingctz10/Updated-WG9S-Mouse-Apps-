@@ -22,15 +22,49 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Build and publish Tauri NSIS installer
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Tauri CLI
+        uses: taiki-e/install-action@v2
         with:
-          projectPath: apps/desktop/src-tauri
-          tagName: ${{ github.ref_name }}
-          releaseName: "FK9S Fantech ${{ github.ref_name }}"
-          releaseBody: "Windows x64 NSIS Installer for **FK9S Fantech** (Fantech Kanata S Wireless WG9S Precision Mouse Utility)."
-          releaseDraft: false
-          prerelease: false
-          args: --bundles nsis
+          tool: tauri-cli
+
+      - name: Build NSIS installer
+        shell: pwsh
+        run: |
+          Push-Location apps/desktop/src-tauri
+          cargo tauri build --bundles nsis
+          Pop-Location
+
+      - name: Prepare release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $setup = Get-ChildItem -Path "target\release\bundle\nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $setup) { throw "NSIS setup.exe not found!" }
+          Copy-Item $setup.FullName "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-setup.exe" -Force
+          Compress-Archive -Path "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-setup.exe" -DestinationPath "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-installer.zip" -Force
+
+          Copy-Item "target\release\wg9s-desktop.exe" "release-assets\FK9S-Fantech.exe" -Force
+          $loader = Get-ChildItem -Path "target\release" -Recurse -Filter "WebView2Loader.dll" | Select-Object -First 1
+          if ($loader) {
+            Compress-Archive -Path "release-assets\FK9S-Fantech.exe", $loader.FullName -DestinationPath "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-portable.zip" -Force
+          } else {
+            Compress-Archive -Path "release-assets\FK9S-Fantech.exe" -DestinationPath "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-portable.zip" -Force
+          }
+          Remove-Item "release-assets\FK9S-Fantech.exe" -Force
+          Get-ChildItem release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "FK9S Fantech ${{ github.ref_name }}"
+          body: |
+            **FK9S Fantech** — Precision Mouse Utility for Fantech Kanata S Wireless (WG9S)
+            Author: **Gemini&ZLRFT**
+
+            ### Downloads
+            - `*-setup.exe` — Windows NSIS Installer (recommended)
+            - `*-installer.zip` — Zipped Windows NSIS Installer
+            - `*-portable.zip` — Portable standalone `.exe`
+          files: |
+            release-assets/*.exe
+            release-assets/*.zip

@@ -3,6 +3,7 @@
 # FK9S Fantech — Precision Mouse Utility
 
 **Low-latency Rust + Tauri v2 controller for the Fantech Kanata S Wireless (WG9S)**
+*By **Gemini&ZLRFT***
 
 ![Rust](https://img.shields.io/badge/Rust-2021-orange?style=flat-square&logo=rust)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri)
