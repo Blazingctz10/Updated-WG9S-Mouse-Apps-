@@ -71,4 +71,11 @@ if (listen) {
   listen("tray-opened", refreshTray);
 }
 
+window.addEventListener("storage", (e) => {
+  if (e.key === "color-scheme") {
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.content = e.newValue ?? "dark";
+  }
+});
+
 refreshTray();

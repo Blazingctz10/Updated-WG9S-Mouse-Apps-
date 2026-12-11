@@ -3,6 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <script>
+      try {
+        document.querySelector('meta[name="color-scheme"]').content =
+          localStorage.getItem("color-scheme") ?? "dark";
+      } catch {}
+    </script>
     <title>FK9S Quick Switch</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -72,7 +79,7 @@
     <div class="tray-shell">
       <header class="tray-head">
         <span class="tray-brand">FK9S Fantech</span>
-        <span id="tray-bat" class="tray-bat">-</span>
+        <span id="tray-bat" class="tray-bat offline">-</span>
       </header>
 
       <span class="section-label">Quick Switch Profile</span>

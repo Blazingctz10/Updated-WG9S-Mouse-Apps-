@@ -3,6 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <script>
+      try {
+        document.querySelector('meta[name="color-scheme"]').content =
+          localStorage.getItem("color-scheme") ?? "dark";
+      } catch {}
+    </script>
     <title>FK9S Fantech — Precision Mouse Utility</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,11 +20,11 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="kuro-shell">
-      <!-- Left Navigation Rail (220px) -->
+    <div class="app-shell">
+      <!-- Standard Desktop Sidebar -->
       <aside class="rail">
         <div class="brand">
-          <h1 class="brand-name" style="font-size: 18px;">FK9S Fantech</h1>
+          <h1 class="brand-name">FK9S Fantech</h1>
           <span class="brand-tag">PAW3311</span>
         </div>
 
@@ -27,48 +34,63 @@
               <span id="device-dot" class="dot"></span>
               <span id="device-status">Scanning...</span>
             </span>
-            <button id="btn-scan" class="btn-ghost" style="padding: 3px 8px; font-size: 11px;">Sync</button>
+            <button id="btn-scan" type="button" class="btn-ghost" style="padding: 3px 8px; font-size: 11px;">Sync</button>
           </div>
           <div class="device-row">
-            <span id="battery-status" class="battery-readout">-</span>
+            <span id="battery-status" class="battery-readout offline">-</span>
             <span id="battery-mv" class="battery-mv">- mV</span>
           </div>
         </div>
 
+        <nav class="nav-list" role="tablist" aria-label="Main navigation">
+          <button type="button" class="nav-btn" role="tab" data-tab="performance" aria-selected="true">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 3" />
+            </svg>
+            <span>Performance</span>
+          </button>
+          <button type="button" class="nav-btn" role="tab" data-tab="buttons" aria-selected="false">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="6" y="3" width="12" height="18" rx="6" />
+              <path d="M12 7v4" />
+            </svg>
+            <span>Buttons</span>
+          </button>
+          <button type="button" class="nav-btn" role="tab" data-tab="profiles" aria-selected="false">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 6h16M4 12h16M4 18h10" />
+            </svg>
+            <span>Profiles</span>
+          </button>
+          <button type="button" class="nav-btn" role="tab" data-tab="settings" aria-selected="false">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
+            </svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+
         <div class="rail-section grow">
-          <div class="device-row">
-            <span class="section-label">Presets</span>
-            <button id="btn-del-profile" class="btn-danger-ghost" style="padding: 2px 7px; font-size: 11px;">Delete</button>
-          </div>
+          <span class="section-label">Active Profile</span>
           <div id="profile-list" class="preset-list"></div>
-          <div class="preset-add">
-            <input id="new-profile-name" type="text" placeholder="New preset..." style="padding: 5px 8px; font-size: 12px;" />
-            <button id="btn-add-profile" class="btn-primary" style="padding: 5px 10px;">+</button>
-          </div>
         </div>
 
-        <div class="rail-footer">
-          <label class="toggle-row">
-            <span>Side Remap</span>
-            <input type="checkbox" id="chk-remap-enabled" class="kuro-switch" checked />
-          </label>
-          <label class="toggle-row">
-            <span>Auto-Switch</span>
-            <input type="checkbox" id="chk-auto-switch" class="kuro-switch" checked />
-          </label>
-        </div>
+        <footer class="rail-footer">
+          <span class="mono">v0.1.1 · Gemini&amp;ZLRFT</span>
+        </footer>
       </aside>
 
       <!-- Main Workspace -->
       <main class="workspace">
         <header class="workspace-header">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <input id="active-preset-title" class="workspace-title-input" type="text" value="Default" title="Profile name" />
-            <button id="btn-rename-profile" type="button" class="btn-ghost" title="Rename profile">Rename</button>
+          <div class="header-left">
+            <h2 id="tab-heading" class="workspace-title">Performance</h2>
+            <span id="active-profile-badge" class="active-profile-chip">Default</span>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span id="hook-status" class="sync-pill">Hook: checking</span>
-            <span id="sync-status" class="sync-pill">Saved</span>
+          <div class="header-actions">
+            <span id="sync-status" class="sync-pill">Synced</span>
             <button id="btn-discard-profile" type="button" class="btn-ghost" disabled>Discard</button>
             <button id="btn-save-profile" type="button" class="btn-primary" disabled>Save &amp; Apply</button>
           </div>
@@ -87,93 +109,28 @@
           <span id="save-banner-text">Changes saved and applied.</span>
         </div>
 
-        <div class="workspace-grid">
-          <!-- Center Hardware Stage -->
-          <section class="card stage-card">
-            <div class="telemetry-strip">
-              <div class="telemetry-box">
-                <span class="section-label">Active DPI</span>
-                <span id="tel-dpi" class="telemetry-val accent">1200</span>
-              </div>
-              <div class="telemetry-box">
-                <span class="section-label">Polling</span>
-                <span id="tel-hz" class="telemetry-val">1000 Hz</span>
-              </div>
-              <div class="telemetry-box">
-                <span class="section-label">Debounce</span>
-                <span id="tel-db" class="telemetry-val">12 ms</span>
-              </div>
+        <!-- TAB 1: Performance -->
+        <section id="panel-performance" role="tabpanel">
+          <div class="telemetry-strip">
+            <div class="telemetry-box">
+              <span class="section-label">Active DPI</span>
+              <span id="tel-dpi" class="telemetry-val accent">1200</span>
             </div>
-
-            <div class="mouse-stage">
-              <svg class="mouse-svg" viewBox="0 0 220 310" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="FK9S Fantech Hardware Diagram">
-                <!-- Body outline -->
-                <path
-                  d="M110 18 C154 18 176 48 178 108 L180 205 C180 264 150 294 110 294 C70 294 40 264 40 205 L42 108 C44 48 66 18 110 18 Z"
-                  fill="#1B1B1E"
-                  stroke="#303033"
-                  stroke-width="2"
-                />
-                <!-- Left & Right click split -->
-                <path d="M110 18 L110 116" stroke="#303033" stroke-width="1.5" />
-                <path d="M42 116 Q110 124 178 116" stroke="#303033" stroke-width="1.5" />
-                <!-- Scroll Wheel -->
-                <rect id="svg-btn-middle" class="hw-btn" x="103" y="54" width="14" height="34" rx="7" fill="#2A2A2D" stroke="#78767A" stroke-width="1.2" />
-                <!-- DPI Button -->
-                <rect x="105" y="96" width="10" height="12" rx="3" fill="#2A2A2D" stroke="#DC2626" stroke-width="1.2" />
-                <!-- Side Button Forward (Mouse5) -->
-                <rect
-                  id="svg-btn-forward"
-                  class="hw-btn"
-                  x="33"
-                  y="108"
-                  width="9"
-                  height="34"
-                  rx="4"
-                  fill="#2A2A2D"
-                  stroke="#78767A"
-                  stroke-width="1.5"
-                />
-                <!-- Side Button Back (Mouse4) -->
-                <rect
-                  id="svg-btn-back"
-                  class="hw-btn"
-                  x="33"
-                  y="150"
-                  width="9"
-                  height="34"
-                  rx="4"
-                  fill="#2A2A2D"
-                  stroke="#78767A"
-                  stroke-width="1.5"
-                />
-                <!-- Minimalist FK9S tail mark -->
-                <path d="M100 242 L110 256 L120 242" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-
-              <div class="callout-row">
-                <button type="button" id="chip-middle" class="callout-chip">M3: Default</button>
-                <button type="button" id="chip-back" class="callout-chip">M4: Default</button>
-                <button type="button" id="chip-forward" class="callout-chip">M5: Default</button>
-              </div>
+            <div class="telemetry-box">
+              <span class="section-label">Polling Rate</span>
+              <span id="tel-hz" class="telemetry-val">1000 Hz</span>
             </div>
-
-            <div class="field">
-              <span class="field-label">Linked Apps (.exe, auto-switches to this preset)</span>
-              <input id="linked-apps" type="text" placeholder="e.g. VALORANT-Win64-Shipping.exe, notepad.exe" />
+            <div class="telemetry-box">
+              <span class="section-label">Debounce</span>
+              <span id="tel-db" class="telemetry-val">12 ms</span>
             </div>
-            <div class="device-row" style="font-size: 12px; color: var(--on-surface-variant);">
-              <span>Foreground Window</span>
-              <code id="fg-app" class="mono">-</code>
-            </div>
-          </section>
+          </div>
 
-          <!-- Right Quick-Settings Panel -->
-          <div class="settings-stack">
+          <div class="grid-2">
             <section class="card">
               <div class="card-head">
-                <h3 class="card-title">Sensor &amp; DPI</h3>
-                <span class="mono" style="font-size: 11px; color: var(--on-surface-variant);">50 – 12,000 DPI</span>
+                <h3 class="card-title">Sensor &amp; Polling</h3>
+                <span class="mono" style="font-size: 11px; color: var(--on-surface-variant);">PAW3311</span>
               </div>
 
               <div class="form-grid">
@@ -202,8 +159,6 @@
                 </label>
               </div>
 
-              <div class="dpi-grid" id="dpi-stages"></div>
-
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--outline-variant);">
                 <label class="toggle-row">
                   <span>Angle Snapping</span>
@@ -218,8 +173,53 @@
 
             <section class="card">
               <div class="card-head">
-                <h3 class="card-title">Side Button Bindings</h3>
-                <span class="mono" style="font-size: 11px; color: var(--on-surface-variant);">Tray left-click cycles presets</span>
+                <h3 class="card-title">DPI Stages</h3>
+                <span class="mono" style="font-size: 11px; color: var(--on-surface-variant);">50 – 12,000</span>
+              </div>
+              <div class="dpi-grid" id="dpi-stages"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- TAB 2: Buttons -->
+        <section id="panel-buttons" role="tabpanel" class="hidden">
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">Hardware Layout</h3>
+                <span id="hook-status" class="sync-pill">Hook: checking</span>
+              </div>
+              <div class="mouse-stage">
+                <svg class="mouse-svg" viewBox="0 0 220 310" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="FK9S Fantech Hardware Diagram">
+                  <path
+                    class="mouse-body"
+                    d="M110 18 C154 18 176 48 178 108 L180 205 C180 264 150 294 110 294 C70 294 40 264 40 205 L42 108 C44 48 66 18 110 18 Z"
+                    stroke-width="2"
+                  />
+                  <path class="mouse-split" d="M110 18 L110 116" stroke-width="1.5" />
+                  <path class="mouse-split" d="M42 116 Q110 124 178 116" stroke-width="1.5" />
+                  <rect id="svg-btn-middle" class="hw-btn" x="103" y="54" width="14" height="34" rx="7" stroke-width="1.4" />
+                  <rect x="105" y="96" width="10" height="12" rx="3" fill="var(--surface-high)" stroke="var(--accent)" stroke-width="1.2" />
+                  <rect id="svg-btn-forward" class="hw-btn" x="33" y="108" width="9" height="34" rx="4" stroke-width="1.5" />
+                  <rect id="svg-btn-back" class="hw-btn" x="33" y="150" width="9" height="34" rx="4" stroke-width="1.5" />
+                  <path d="M100 242 L110 256 L120 242" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+
+                <div class="callout-row">
+                  <button type="button" id="chip-middle" class="callout-chip">M3: Default</button>
+                  <button type="button" id="chip-back" class="callout-chip">M4: Default</button>
+                  <button type="button" id="chip-forward" class="callout-chip">M5: Default</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">Button Remapping</h3>
+                <label class="toggle-row" style="gap: 8px; font-size: 12px;">
+                  <span>Enable Remap</span>
+                  <input type="checkbox" id="chk-remap-enabled" class="kuro-switch" checked />
+                </label>
               </div>
 
               <div class="form-grid">
@@ -297,7 +297,104 @@
               </div>
             </section>
           </div>
-        </div>
+        </section>
+
+        <!-- TAB 3: Profiles -->
+        <section id="panel-profiles" role="tabpanel" class="hidden">
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">Manage Active Profile</h3>
+                <button id="btn-del-profile" type="button" class="btn-danger-ghost">Delete Profile</button>
+              </div>
+
+              <div class="form-grid">
+                <label class="field span-2">
+                  <span class="field-label">Profile Name</span>
+                  <div style="display: flex; gap: 8px;">
+                    <input id="active-preset-title" type="text" value="Default" />
+                    <button id="btn-rename-profile" type="button" class="btn-ghost" style="flex-shrink: 0;">Rename</button>
+                  </div>
+                </label>
+
+                <label class="field span-2">
+                  <span class="field-label">Linked Apps (.exe, comma-separated)</span>
+                  <input id="linked-apps" type="text" placeholder="e.g. VALORANT-Win64-Shipping.exe, notepad.exe" />
+                </label>
+              </div>
+
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--outline-variant);">
+                <label class="toggle-row" style="gap: 10px;">
+                  <span>Auto-Switch on Foreground App</span>
+                  <input type="checkbox" id="chk-auto-switch" class="kuro-switch" checked />
+                </label>
+                <code id="fg-app" class="mono" style="font-size: 11px; color: var(--on-surface-variant);">-</code>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">Create New Profile</h3>
+              </div>
+              <div class="field">
+                <span class="field-label">New Profile Name (clones current settings)</span>
+                <div style="display: flex; gap: 8px;">
+                  <input id="new-profile-name" type="text" placeholder="e.g. Valorant, Work..." />
+                  <button id="btn-add-profile" type="button" class="btn-primary" style="flex-shrink: 0;">Create</button>
+                </div>
+              </div>
+              <p style="margin: 12px 0 0; font-size: 12px; color: var(--on-surface-variant); line-height: 1.5;">
+                Every profile stores its own DPI stages, polling rate, debounce, sensor mode, button bindings, and auto-switch rules.
+              </p>
+            </section>
+          </div>
+        </section>
+
+        <!-- TAB 4: Settings -->
+        <section id="panel-settings" role="tabpanel" class="hidden">
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">Appearance &amp; Theme</h3>
+              </div>
+              <div class="field">
+                <span class="field-label">UI Theme</span>
+                <div class="segmented cols-3" id="seg-theme">
+                  <button type="button" class="seg-btn" data-theme="dark">Kuro Dark</button>
+                  <button type="button" class="seg-btn" data-theme="light">Clean Light</button>
+                  <button type="button" class="seg-btn" data-theme="light dark">System</button>
+                </div>
+              </div>
+              <p style="margin: 10px 0 0; font-size: 12px; color: var(--on-surface-variant);">
+                Applies to both the main window and the taskbar tray popup.
+              </p>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h3 class="card-title">About FK9S Fantech</h3>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+                <div class="device-row">
+                  <span style="color: var(--on-surface-variant);">Version</span>
+                  <span class="mono">0.1.1</span>
+                </div>
+                <div class="device-row">
+                  <span style="color: var(--on-surface-variant);">Author</span>
+                  <span class="mono">Gemini&amp;ZLRFT</span>
+                </div>
+                <div class="device-row">
+                  <span style="color: var(--on-surface-variant);">Target Hardware</span>
+                  <span class="mono">WG9S (VID 0x3554)</span>
+                </div>
+                <div class="device-row">
+                  <span style="color: var(--on-surface-variant);">Tray Controls</span>
+                  <span style="font-size: 12px;">Left-click: cycle · Right-click: menu</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
       </main>
     </div>
     <script src="main.js"></script>

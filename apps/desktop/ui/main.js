@@ -15,6 +15,59 @@ const RATE_LABELS = {
   Hz1000: "1000 Hz",
 };
 
+const TAB_TITLES = {
+  performance: "Performance",
+  buttons: "Buttons",
+  profiles: "Profiles",
+  settings: "Settings",
+};
+
+// --- Navigation Tabs ---
+function switchTab(tabId) {
+  document.querySelectorAll('.nav-btn[role="tab"]').forEach((btn) => {
+    btn.setAttribute("aria-selected", String(btn.dataset.tab === tabId));
+  });
+  Object.keys(TAB_TITLES).forEach((id) => {
+    el(`panel-${id}`).classList.toggle("hidden", id !== tabId);
+  });
+  el("tab-heading").textContent = TAB_TITLES[tabId] || "Performance";
+}
+
+document.querySelectorAll('.nav-btn[role="tab"]').forEach((btn) => {
+  btn.onclick = () => switchTab(btn.dataset.tab);
+});
+
+// --- Theme Switcher (Kuro Dark / Clean Light / System) ---
+function applyTheme(scheme) {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) meta.content = scheme;
+  try {
+    localStorage.setItem("color-scheme", scheme);
+  } catch {}
+  document.querySelectorAll("#seg-theme .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.theme === scheme);
+  });
+}
+
+document.querySelectorAll("#seg-theme .seg-btn").forEach((btn) => {
+  btn.onclick = () => applyTheme(btn.dataset.theme);
+});
+
+window.addEventListener("storage", (e) => {
+  if (e.key === "color-scheme") {
+    applyTheme(e.newValue ?? "dark");
+  }
+});
+
+applyTheme((() => {
+  try {
+    return localStorage.getItem("color-scheme") ?? "dark";
+  } catch {
+    return "dark";
+  }
+})());
+
+// --- Status & Confirmation ---
 function setSyncStatus(text) {
   el("sync-status").textContent = text;
 }
@@ -143,6 +196,7 @@ function readRemapControl(selId, vkId) {
 function renderActiveProfile(p) {
   currentProfile = p;
   hideConfirm();
+  el("active-profile-badge").textContent = p.name;
   el("active-preset-title").value = p.name;
   el("btn-del-profile").disabled = p.id === "default";
   el("linked-apps").value = (p.linked_apps || []).join(", ");
@@ -231,7 +285,10 @@ function collectProfileEdits() {
 
 function markEdited() {
   const draft = collectProfileEdits();
-  if (draft) updateTelemetryAndCallouts(draft);
+  if (draft) {
+    el("active-profile-badge").textContent = draft.name;
+    updateTelemetryAndCallouts(draft);
+  }
   setDirty(true);
 }
 
@@ -242,6 +299,7 @@ async function saveCurrentProfile() {
   setSyncStatus(`Saving: ${updated.name}...`);
   try {
     currentProfile = await invoke("upsert_profile", { profile: updated });
+    el("active-profile-badge").textContent = currentProfile.name;
     setDirty(false);
     await refreshProfileListOnly();
     showSaveBanner(`Saved & applied "${currentProfile.name}" to profile, hook, and mouse.`);
@@ -267,11 +325,12 @@ function renderProfileList(profiles, activeId) {
     const dpi = p.mouse.dpi_stages[p.mouse.active_dpi_index]?.x_dpi ?? 800;
     const hz = RATE_LABELS[p.mouse.report_rate] || p.mouse.report_rate;
     const btn = document.createElement("button");
+    btn.type = "button";
     btn.className = "preset-item" + (p.id === activeId ? " active" : "");
     btn.innerHTML = `
       <div class="preset-meta-col">
         <span>${p.name}</span>
-        <span class="preset-sub">${dpi} DPI · ${hz} · ${p.mouse.debounce_ms}ms</span>
+        <span class="preset-sub">${dpi} DPI · ${hz}</span>
       </div>
       <span class="preset-dot"></span>
     `;
@@ -321,11 +380,13 @@ async function refreshBattery() {
     const bat = await invoke("read_battery");
     const chg = bat.is_charging ? " CHG" : "";
     batEl.textContent = `${bat.level_percent}%${chg}`;
+    batEl.classList.remove("offline");
     batEl.classList.toggle("low", bat.level_percent <= 20);
     mvEl.textContent = `${bat.voltage_mv} mV`;
   } catch {
     batEl.textContent = "-";
     batEl.classList.remove("low");
+    batEl.classList.add("offline");
     mvEl.textContent = "- mV";
   }
 }
@@ -339,6 +400,7 @@ async function scanMouse() {
       dot.classList.remove("online");
       el("device-status").textContent = "Disconnected";
       el("battery-status").textContent = "-";
+      el("battery-status").classList.add("offline");
       el("battery-mv").textContent = "- mV";
     } else {
       dot.classList.add("online");
@@ -392,6 +454,7 @@ el("btn-rename-profile").onclick = () => {
 };
 
 el("active-preset-title").onkeydown = (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === "Enter") {
     e.preventDefault();
     saveCurrentProfile();
