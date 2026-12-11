@@ -78,7 +78,7 @@
         </div>
 
         <footer class="rail-footer">
-          <span class="mono">v0.1.1 · Gemini&amp;ZLRFT</span>
+          <span class="mono">v0.1.2 · Gemini&amp;ZLRFT</span>
         </footer>
       </aside>
 
@@ -107,6 +107,14 @@
 
         <div id="save-banner" class="confirm-bar success hidden">
           <span id="save-banner-text">Changes saved and applied.</span>
+        </div>
+
+        <div id="update-banner" class="confirm-bar hidden">
+          <span id="update-banner-text">Update available.</span>
+          <div style="display: flex; gap: 8px;">
+            <button id="btn-install-update" type="button" class="btn-primary">Download &amp; Install</button>
+            <button id="btn-dismiss-update" type="button" class="btn-ghost">Later</button>
+          </div>
         </div>
 
         <!-- TAB 1: Performance -->
@@ -372,12 +380,13 @@
 
             <section class="card">
               <div class="card-head">
-                <h3 class="card-title">About FK9S Fantech</h3>
+                <h3 class="card-title">About &amp; Updates</h3>
+                <button id="btn-check-update" type="button" class="btn-ghost">Check for Updates</button>
               </div>
               <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
                 <div class="device-row">
                   <span style="color: var(--on-surface-variant);">Version</span>
-                  <span class="mono">0.1.1</span>
+                  <span class="mono">0.1.2</span>
                 </div>
                 <div class="device-row">
                   <span style="color: var(--on-surface-variant);">Author</span>
@@ -388,8 +397,8 @@
                   <span class="mono">WG9S (VID 0x3554)</span>
                 </div>
                 <div class="device-row">
-                  <span style="color: var(--on-surface-variant);">Tray Controls</span>
-                  <span style="font-size: 12px;">Left-click: cycle · Right-click: menu</span>
+                  <span style="color: var(--on-surface-variant);">Update Status</span>
+                  <span id="update-status" class="mono" style="font-size: 12px;">Idle</span>
                 </div>
               </div>
             </section>

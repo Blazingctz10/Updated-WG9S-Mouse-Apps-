@@ -12,6 +12,7 @@ wg9s-protocol = { path = "../../../crates/wg9s-protocol" }
 wg9s-hid = { path = "../../../crates/wg9s-hid" }
 wg9s-daemon = { path = "../../../crates/wg9s-daemon" }
 tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-updater = "2"
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for FK9S Fantech",
+  "windows": ["main", "tray"],
+  "permissions": [
+    "core:default",
+    "updater:default"
+  ]
+}

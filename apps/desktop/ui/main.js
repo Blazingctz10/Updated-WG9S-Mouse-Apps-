@@ -536,7 +536,50 @@ if (listen) {
     renderActiveProfile(ev.payload);
     refreshProfiles();
   });
+  listen("update-available", (ev) => {
+    const ver = ev.payload?.version || "new";
+    el("update-banner-text").textContent = `Update v${ver} is available.`;
+    el("update-banner").classList.remove("hidden");
+    el("update-status").textContent = `v${ver} available`;
+  });
 }
+
+el("btn-dismiss-update").onclick = () => {
+  el("update-banner").classList.add("hidden");
+};
+
+async function runInstallUpdate() {
+  if (!invoke) return;
+  el("btn-install-update").disabled = true;
+  el("btn-install-update").textContent = "Updating...";
+  el("update-status").textContent = "Downloading & installing...";
+  try {
+    await invoke("install_update");
+  } catch (err) {
+    el("update-status").textContent = `Update failed: ${err}`;
+    el("btn-install-update").disabled = false;
+    el("btn-install-update").textContent = "Download & Install";
+  }
+}
+
+el("btn-install-update").onclick = runInstallUpdate;
+
+el("btn-check-update").onclick = async () => {
+  if (!invoke) return;
+  el("update-status").textContent = "Checking...";
+  try {
+    const info = await invoke("check_for_update");
+    if (info) {
+      el("update-banner-text").textContent = `Update v${info.version} is available.`;
+      el("update-banner").classList.remove("hidden");
+      el("update-status").textContent = `v${info.version} available`;
+    } else {
+      el("update-status").textContent = "Up to date";
+    }
+  } catch (err) {
+    el("update-status").textContent = `Check failed: ${err}`;
+  }
+};
 
 scanMouse();
 refreshProfiles();

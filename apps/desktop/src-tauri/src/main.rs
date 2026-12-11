@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::tray::{MouseButton as TrayMouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, PhysicalPosition, State, WindowEvent};
+use tauri_plugin_updater::UpdaterExt;
 use tokio::sync::RwLock;
 use wg9s_daemon::{
     execute_macro, foreground_exe_name, set_remap_enabled as daemon_set_remap_enabled,
@@ -202,6 +203,35 @@ fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+#[derive(serde::Serialize, Clone)]
+struct UpdateInfo {
+    version: String,
+    body: Option<String>,
+}
+
+#[tauri::command]
+async fn check_for_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(update.map(|u| UpdateInfo {
+        version: u.version,
+        body: u.body,
+    }))
+}
+
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<bool, String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+        return Ok(false);
+    };
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| e.to_string())?;
+    app.restart();
+}
+
 #[tauri::command]
 fn get_auto_switch(state: State<'_, AppState>) -> bool {
     state.auto_switch_enabled.load(Ordering::Relaxed)
@@ -248,6 +278,7 @@ async fn test_macro(macro_def: MacroDefinition) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let config_path = app
                 .path()
@@ -402,6 +433,23 @@ fn main() {
                 }
             });
 
+            // Background silent update check 4s after launch
+            let update_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(4)).await;
+                if let Ok(updater) = update_handle.updater() {
+                    if let Ok(Some(u)) = updater.check().await {
+                        let _ = update_handle.emit(
+                            "update-available",
+                            UpdateInfo {
+                                version: u.version,
+                                body: u.body,
+                            },
+                        );
+                    }
+                }
+            });
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -434,6 +482,8 @@ fn main() {
             hide_tray_popup,
             emit_profile_switched,
             quit_app,
+            check_for_update,
+            install_update,
             get_auto_switch,
             set_auto_switch,
             get_remap_enabled,

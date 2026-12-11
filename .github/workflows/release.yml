@@ -29,6 +29,9 @@ jobs:
 
       - name: Build NSIS installer
         shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           Push-Location apps/desktop/src-tauri
           cargo tauri build --bundles nsis
@@ -38,10 +41,31 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $ver = "${{ github.ref_name }}".TrimStart("v")
           $setup = Get-ChildItem -Path "target\release\bundle\nsis" -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $setup) { throw "NSIS setup.exe not found!" }
-          Copy-Item $setup.FullName "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-setup.exe" -Force
-          Compress-Archive -Path "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-setup.exe" -DestinationPath "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-installer.zip" -Force
+
+          $setupName = "FK9S-Fantech_${{ github.ref_name }}_x64-setup.exe"
+          Copy-Item $setup.FullName "release-assets\$setupName" -Force
+          Compress-Archive -Path "release-assets\$setupName" -DestinationPath "release-assets\FK9S-Fantech_${{ github.ref_name }}_x64-installer.zip" -Force
+
+          $sig = Get-ChildItem -Path "target\release\bundle\nsis" -Filter "*-setup.exe.sig" | Select-Object -First 1
+          if ($sig) {
+            Copy-Item $sig.FullName "release-assets\$setupName.sig" -Force
+            $sigText = (Get-Content $sig.FullName -Raw).Trim()
+            $latest = @{
+              version = $ver
+              notes = "FK9S Fantech ${{ github.ref_name }}"
+              pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+              platforms = @{
+                "windows-x86_64" = @{
+                  signature = $sigText
+                  url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$setupName"
+                }
+              }
+            } | ConvertTo-Json -Depth 4
+            Set-Content -Path "release-assets\latest.json" -Value $latest -Encoding UTF8
+          }
 
           Copy-Item "target\release\wg9s-desktop.exe" "release-assets\FK9S-Fantech.exe" -Force
           $loader = Get-ChildItem -Path "target\release" -Recurse -Filter "WebView2Loader.dll" | Select-Object -First 1
@@ -62,9 +86,8 @@ jobs:
             Author: **Gemini&ZLRFT**
 
             ### Downloads
-            - `*-setup.exe` — Windows NSIS Installer (recommended)
+            - `*-setup.exe` — Windows NSIS Installer (recommended, supports auto-update)
             - `*-installer.zip` — Zipped Windows NSIS Installer
             - `*-portable.zip` — Portable standalone `.exe`
           files: |
-            release-assets/*.exe
-            release-assets/*.zip
+            release-assets/*
