@@ -46,6 +46,11 @@
     "targets": [
       "nsis"
     ],
+    "windows": {
+      "nsis": {
+        "installerHooks": "nsis-hooks.nsh"
+      }
+    },
     "icon": [
       "icons/icon.ico"
     ]
